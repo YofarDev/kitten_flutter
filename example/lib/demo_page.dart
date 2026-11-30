@@ -44,7 +44,7 @@ class _DemoPageState extends State<DemoPage> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 140),
                 children: [
                   ModelSection(controller: _c),
                   const SizedBox(height: 16),

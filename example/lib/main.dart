@@ -13,6 +13,7 @@ class KittenDemoApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'KittenTTS Demo',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(colorSchemeSeed: Colors.orange, useMaterial3: true),
       home: const DemoPage(),
     );
