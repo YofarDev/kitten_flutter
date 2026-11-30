@@ -29,8 +29,7 @@ Add this to `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  kitten_flutter:
-    git: https://github.com/YofarDev/kitten_flutter
+  kitten_flutter: ^0.2.0
 ```
 
 ## Quick Start
