@@ -5,7 +5,7 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   audioplayers_linux
   flutter_onnxruntime
-  kitten_tts_flutter
+  kitten_flutter
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST

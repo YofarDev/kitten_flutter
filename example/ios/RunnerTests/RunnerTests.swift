@@ -5,7 +5,7 @@ import UIKit
 // If your plugin has been explicitly set to "type: .dynamic" in the Package.swift,
 // you will need to add your plugin as a dependency of RunnerTests within Xcode.
 
-@testable import kitten_tts_flutter
+@testable import kitten_flutter
 
 // This demonstrates a simple unit test of the Swift portion of this plugin's implementation.
 //
@@ -15,7 +15,7 @@ import UIKit
 struct RunnerTests {
 
   @Test func getPlatformVersionSucceeds() throws {
-    let plugin = KittenTtsFlutterPlugin()
+    let plugin = KittenFlutterPlugin()
 
     let result = try plugin.getPlatformVersion()
     #expect(result == "iOS " + UIDevice.current.systemVersion)

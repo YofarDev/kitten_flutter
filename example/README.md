@@ -1,6 +1,6 @@
-# kitten_tts_flutter_example
+# kitten_flutter_example
 
-Demonstrates how to use the kitten_tts_flutter plugin.
+Demonstrates how to use the kitten_flutter plugin.
 
 ## Getting Started
 

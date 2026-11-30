@@ -1,4 +1,4 @@
-# Minimal build of the vendored espeak-ng 1.52.0 for kitten_tts_flutter.
+# Minimal build of the vendored espeak-ng 1.52.0 for kitten_flutter.
 #
 # Only what the phonemizer needs: text -> IPA through espeak_TextToPhonemes.
 # No async/fifo, mbrola, sonic, klatt, speechplayer or pcaudio, no CLI tool,

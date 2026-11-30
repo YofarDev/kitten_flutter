@@ -1,21 +1,21 @@
 cmake_minimum_required(VERSION 3.10)
-set(BINARY_NAME "kitten_tts_flutter")
-set(CLASS_NAME "KittenTtsFlutterPlugin")
+set(BINARY_NAME "kitten_flutter")
+set(CLASS_NAME "KittenFlutterPlugin")
 
 # Project-level configuration.
-set(PROJECT_NAME "kitten_tts_flutter")
+set(PROJECT_NAME "kitten_flutter")
 project(${PROJECT_NAME} LANGUAGES CXX)
 
-set(PLUGIN_NAME "kitten_tts_flutter_plugin")
+set(PLUGIN_NAME "kitten_flutter_plugin")
 
 add_library(${PLUGIN_NAME} SHARED
-  "kitten_tts_flutter_plugin.cc"
+  "kitten_flutter_plugin.cc"
 )
 
 # Apply a standard set of build settings.
 set_target_properties(${PLUGIN_NAME} PROPERTIES
   CXX_VISIBILITY_PRESET hidden
-  OUTPUT_NAME "kitten_tts_flutter"
+  OUTPUT_NAME "kitten_flutter"
 )
 
 target_compile_definitions(${PLUGIN_NAME} PRIVATE FLUTTER_PLUGIN_IMPL)

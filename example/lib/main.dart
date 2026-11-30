@@ -1,9 +1,8 @@
-// ignore_for_file: deprecated_member_use
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart' show PlayerState;
-import 'package:flutter/material.dart';
-import 'package:kitten_tts_flutter/kitten_tts_flutter.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:kitten_flutter/kitten_flutter.dart';
 import 'package:logger/logger.dart';
 
 final Logger _log = Logger(printer: SimplePrinter());

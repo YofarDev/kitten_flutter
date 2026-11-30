@@ -2,8 +2,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kitten_tts_flutter/src/audio_postprocess.dart';
-import 'package:kitten_tts_flutter/src/frontend.dart';
+import 'package:kitten_flutter/src/audio_postprocess.dart';
+import 'package:kitten_flutter/src/frontend.dart';
 
 import 'fixture_loader.dart';
 

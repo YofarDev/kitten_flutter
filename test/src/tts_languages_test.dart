@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kitten_tts_flutter/src/tts_languages.dart';
+import 'package:kitten_flutter/src/tts_languages.dart';
 
 void main() {
   group('TTSLanguage', () {

@@ -5,8 +5,8 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kitten_tts_flutter/src/model_downloader.dart';
-import 'package:kitten_tts_flutter/src/tts_languages.dart';
+import 'package:kitten_flutter/src/model_downloader.dart';
+import 'package:kitten_flutter/src/tts_languages.dart';
 
 Uint8List wheelOf(Map<String, String> files) {
   final archive = Archive();

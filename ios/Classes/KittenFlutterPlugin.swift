@@ -1,17 +1,17 @@
-import Cocoa
-import FlutterMacOS
+import Flutter
+import UIKit
 
-public class KittenTtsFlutterPlugin: NSObject, FlutterPlugin {
+public class KittenFlutterPlugin: NSObject, FlutterPlugin {
   public static func register(with registrar: FlutterPluginRegistrar) {
-    let channel = FlutterMethodChannel(name: "kitten_tts_flutter", binaryMessenger: registrar.messenger)
-    let instance = KittenTtsFlutterPlugin()
+    let channel = FlutterMethodChannel(name: "kitten_flutter", binaryMessenger: registrar.messenger())
+    let instance = KittenFlutterPlugin()
     registrar.addMethodCallDelegate(instance, channel: channel)
   }
 
   public func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
     switch call.method {
     case "getPlatformVersion":
-      result("macOS " + ProcessInfo.processInfo.operatingSystemVersionString)
+      result("iOS " + UIDevice.current.systemVersion)
     default:
       result(FlutterMethodNotImplemented)
     }

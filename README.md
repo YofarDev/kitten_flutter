@@ -1,4 +1,4 @@
-# kitten_tts_flutter
+# kitten_flutter
 
 A new Flutter plugin project.
 

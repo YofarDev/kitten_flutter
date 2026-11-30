@@ -88,7 +88,7 @@ class ModelDownloader {
   static const String bundledEspeakAssetDir = 'assets/espeak-ng-data';
 
   /// Package name used in asset keys when the plugin is used from an app.
-  static const String _packagePrefix = 'packages/kitten_tts_flutter/';
+  static const String _packagePrefix = 'packages/kitten_flutter/';
 
   /// Files (relative to the espeak-ng data folder) a language needs that are
   /// not bundled; they come from the wheel.

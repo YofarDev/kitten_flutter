@@ -1,9 +1,9 @@
-name: kitten_tts_flutter
+name: kitten_flutter
 description: On-device text-to-speech for Flutter powered by KittenTTS 2 nano. Runs fully offline with 9 languages and per-language voices.
 version: 0.1.0
 homepage: https://github.com/KittenML/KittenTTS
-repository: https://github.com/YofarDev/kitten_tts_flutter
-issue_tracker: https://github.com/YofarDev/kitten_tts_flutter/issues
+repository: https://github.com/YofarDev/kitten_flutter
+issue_tracker: https://github.com/YofarDev/kitten_flutter/issues
 
 environment:
   sdk: ^3.5.0
@@ -32,14 +32,14 @@ flutter:
   plugin:
     platforms:
       android:
-        package: fr.yofardev.kitten_tts_flutter
-        pluginClass: KittenTtsFlutterPlugin
+        package: fr.yofardev.kitten_flutter
+        pluginClass: KittenFlutterPlugin
       ios:
-        pluginClass: KittenTtsFlutterPlugin
+        pluginClass: KittenFlutterPlugin
       macos:
-        pluginClass: KittenTtsFlutterPlugin
+        pluginClass: KittenFlutterPlugin
       linux:
-        pluginClass: KittenTtsFlutterPlugin
+        pluginClass: KittenFlutterPlugin
   assets:
     - assets/espeak-ng-data/
     - assets/espeak-ng-data/lang/gmw/

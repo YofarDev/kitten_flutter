@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kitten_tts_flutter/src/tts_result.dart';
+import 'package:kitten_flutter/src/tts_result.dart';
 
 void main() {
   group('TTSResult', () {

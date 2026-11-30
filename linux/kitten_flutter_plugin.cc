@@ -1,28 +1,28 @@
 #include <flutter_linux/flutter_linux.h>
 #include <gtk/gtk.h>
 
-#include "kitten_tts_flutter/kitten_tts_flutter_plugin.h"
+#include "kitten_flutter/kitten_flutter_plugin.h"
 
-#define KITTEN_TTS_FLUTTER_PLUGIN(obj) \
-  (G_TYPE_CHECK_INSTANCE_CAST((obj), kitten_tts_flutter_plugin_get_type(), KittenTtsFlutterPlugin))
+#define KITTEN_FLUTTER_PLUGIN(obj) \
+  (G_TYPE_CHECK_INSTANCE_CAST((obj), kitten_flutter_plugin_get_type(), KittenFlutterPlugin))
 
-struct _KittenTtsFlutterPlugin {
+struct _KittenFlutterPlugin {
   GObject parent_instance;
 };
 
-G_DEFINE_TYPE(KittenTtsFlutterPlugin, kitten_tts_flutter_plugin,
+G_DEFINE_TYPE(KittenFlutterPlugin, kitten_flutter_plugin,
                g_object_get_type())
 
-static void kitten_tts_flutter_plugin_dispose(GObject *object) {
-  G_OBJECT_CLASS(kitten_tts_flutter_plugin_parent_class)->dispose(object);
+static void kitten_flutter_plugin_dispose(GObject *object) {
+  G_OBJECT_CLASS(kitten_flutter_plugin_parent_class)->dispose(object);
 }
 
-static void kitten_tts_flutter_plugin_class_init(
-    KittenTtsFlutterPluginClass *klass) {
-  G_OBJECT_CLASS(klass)->dispose = kitten_tts_flutter_plugin_dispose;
+static void kitten_flutter_plugin_class_init(
+    KittenFlutterPluginClass *klass) {
+  G_OBJECT_CLASS(klass)->dispose = kitten_flutter_plugin_dispose;
 }
 
-static void kitten_tts_flutter_plugin_init(KittenTtsFlutterPlugin *self) {}
+static void kitten_flutter_plugin_init(KittenFlutterPlugin *self) {}
 
 static void method_call_handler(FlMethodChannel *channel,
                                  FlMethodCall *method_call,
@@ -41,15 +41,15 @@ static void method_call_handler(FlMethodChannel *channel,
   fl_method_call_respond(method_call, response, nullptr);
 }
 
-void kitten_tts_flutter_plugin_register_with_registrar(
+void kitten_flutter_plugin_register_with_registrar(
     FlPluginRegistrar *registrar) {
-  KittenTtsFlutterPlugin *plugin = KITTEN_TTS_FLUTTER_PLUGIN(
-      g_object_new(kitten_tts_flutter_plugin_get_type(), nullptr));
+  KittenFlutterPlugin *plugin = KITTEN_FLUTTER_PLUGIN(
+      g_object_new(kitten_flutter_plugin_get_type(), nullptr));
 
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   g_autoptr(FlMethodChannel) channel =
       fl_method_channel_new(fl_plugin_registrar_get_messenger(registrar),
-                            "kitten_tts_flutter",
+                            "kitten_flutter",
                             FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(channel, method_call_handler,
                                             plugin, nullptr);

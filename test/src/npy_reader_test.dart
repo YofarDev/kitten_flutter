@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kitten_tts_flutter/src/npy_reader.dart';
+import 'package:kitten_flutter/src/npy_reader.dart';
 
 /// Builds a v1 `.npy` buffer (C order, little endian).
 Uint8List makeNpy(List<double> values, List<int> shape,

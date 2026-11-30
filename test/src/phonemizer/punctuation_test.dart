@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kitten_tts_flutter/src/phonemizer/punctuation.dart';
+import 'package:kitten_flutter/src/phonemizer/punctuation.dart';
 
 String _show(PreservedText p) {
   final lines = [

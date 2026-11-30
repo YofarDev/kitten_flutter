@@ -1,5 +1,5 @@
-name: kitten_tts_flutter_example
-description: "Demonstrates how to use the kitten_tts_flutter plugin."
+name: kitten_flutter_example
+description: "Demonstrates how to use the kitten_flutter plugin."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -16,9 +16,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  kitten_tts_flutter:
+  kitten_flutter:
     # When depending on this package from a real application you should use:
-    #   kitten_tts_flutter: ^x.y.z
+    #   kitten_flutter: ^x.y.z
     # See https://dart.dev/tools/pub/dependencies#version-constraints
     # The example app is bundled with the plugin so we use a path dependency on
     # the parent directory to use the current plugin's version.
@@ -30,6 +30,7 @@ dependencies:
   logger: ^2.8.0
   audioplayers: ^6.8.1
   path_provider: ^2.1.6
+  material_ui: ^1.11.1
 
 dev_dependencies:
   flutter_test:

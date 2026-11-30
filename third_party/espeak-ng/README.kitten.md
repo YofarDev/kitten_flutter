@@ -1,4 +1,4 @@
-# espeak-ng (vendored for kitten_tts_flutter)
+# espeak-ng (vendored for kitten_flutter)
 
 - Version: **1.52.0** (the exact version `kittenml` uses through Python's
   `espeakng_loader`).

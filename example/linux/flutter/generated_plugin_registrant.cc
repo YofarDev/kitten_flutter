@@ -8,7 +8,7 @@
 
 #include <audioplayers_linux/audioplayers_linux_plugin.h>
 #include <flutter_onnxruntime/flutter_onnxruntime_plugin.h>
-#include <kitten_tts_flutter/kitten_tts_flutter_plugin.h>
+#include <kitten_flutter/kitten_flutter_plugin.h>
 
 void fl_register_plugins(FlPluginRegistry* registry) {
   g_autoptr(FlPluginRegistrar) audioplayers_linux_registrar =
@@ -17,7 +17,7 @@ void fl_register_plugins(FlPluginRegistry* registry) {
   g_autoptr(FlPluginRegistrar) flutter_onnxruntime_registrar =
       fl_plugin_registry_get_registrar_for_plugin(registry, "FlutterOnnxruntimePlugin");
   flutter_onnxruntime_plugin_register_with_registrar(flutter_onnxruntime_registrar);
-  g_autoptr(FlPluginRegistrar) kitten_tts_flutter_registrar =
-      fl_plugin_registry_get_registrar_for_plugin(registry, "KittenTtsFlutterPlugin");
-  kitten_tts_flutter_plugin_register_with_registrar(kitten_tts_flutter_registrar);
+  g_autoptr(FlPluginRegistrar) kitten_flutter_registrar =
+      fl_plugin_registry_get_registrar_for_plugin(registry, "KittenFlutterPlugin");
+  kitten_flutter_plugin_register_with_registrar(kitten_flutter_registrar);
 }

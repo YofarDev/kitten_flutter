@@ -1,4 +1,4 @@
-# KittenTTS Flutter Plugin (`kitten_tts_flutter`)
+# KittenTTS Flutter Plugin (`kitten_flutter`)
 
 ## Context
 
@@ -15,14 +15,14 @@ Everything runs **on-device**: a single non-autoregressive ONNX call per text ch
 
 ## Plugin design (mirroring supertonic_flutter conventions)
 
-**Location:** `/Users/yofardev/development/Projects/Flutter/_utils/kitten_tts_flutter` — created with `flutter create --template=plugin --platforms=android,ios,macos,linux --org fr.yofardev`.
+**Location:** `/Users/yofardev/development/Projects/Flutter/_utils/kitten_flutter` — created with `flutter create --template=plugin --platforms=android,ios,macos,linux --org fr.yofardev`.
 
 **Conventions carried over:** untouched template scaffolding (method channel/platform interface/native classes), all functionality in pure Dart under `lib/src/`, thorough `///` dartdoc with Example/See-also sections, `TTS*`-prefixed shared types, tests in `test/src/` mirroring src, carefully maintained CHANGELOG, README with platform-configuration sections, Apache-2.0 LICENSE.
 
 ### File layout (new code only)
 
 ```
-lib/kitten_tts_flutter.dart                     # barrel with selective exports
+lib/kitten_flutter.dart                     # barrel with selective exports
 lib/src/kitten_tts.dart                          # KittenTTS engine: initialize(), synthesize(),
                                                  #   synthesizeFromPhonemes(), dispose(),
                                                  #   static modelsReady(), preDownloadModels()

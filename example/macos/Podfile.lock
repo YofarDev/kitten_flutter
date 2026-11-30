@@ -1,21 +1,21 @@
 PODS:
   - FlutterMacOS (1.0.0)
-  - kitten_tts_flutter (0.0.1):
+  - kitten_flutter (0.0.1):
     - FlutterMacOS
 
 DEPENDENCIES:
   - FlutterMacOS (from `Flutter/ephemeral`)
-  - kitten_tts_flutter (from `Flutter/ephemeral/.symlinks/plugins/kitten_tts_flutter/macos`)
+  - kitten_flutter (from `Flutter/ephemeral/.symlinks/plugins/kitten_flutter/macos`)
 
 EXTERNAL SOURCES:
   FlutterMacOS:
     :path: Flutter/ephemeral
-  kitten_tts_flutter:
-    :path: Flutter/ephemeral/.symlinks/plugins/kitten_tts_flutter/macos
+  kitten_flutter:
+    :path: Flutter/ephemeral/.symlinks/plugins/kitten_flutter/macos
 
 SPEC CHECKSUMS:
   FlutterMacOS: c232990155153907050900a2e175c7773903ba4e
-  kitten_tts_flutter: 0fcfcbbeee0b0c51a5740ac92a065da88f32eb8a
+  kitten_flutter: 3d02d67620ce1339cace3d122a713b8e3cd5419c
 
 PODFILE CHECKSUM: 908c8a88a1df01f3a543a2c81449abb6ec1143c6
 

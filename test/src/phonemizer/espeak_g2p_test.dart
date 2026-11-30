@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kitten_tts_flutter/src/phonemizer/espeak_g2p.dart';
+import 'package:kitten_flutter/src/phonemizer/espeak_g2p.dart';
 
 import 'espeak_test_env.dart';
 

@@ -1,4 +1,4 @@
-package fr.yofardev.kitten_tts_flutter
+package fr.yofardev.kitten_flutter
 
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.MethodCall
@@ -6,12 +6,12 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
 import io.flutter.plugin.common.MethodChannel.Result
 
-/** KittenTtsFlutterPlugin */
-class KittenTtsFlutterPlugin : FlutterPlugin, MethodCallHandler {
+/** KittenFlutterPlugin */
+class KittenFlutterPlugin : FlutterPlugin, MethodCallHandler {
     private lateinit var channel: MethodChannel
 
     override fun onAttachedToEngine(flutterPluginBinding: FlutterPlugin.FlutterPluginBinding) {
-        channel = MethodChannel(flutterPluginBinding.binaryMessenger, "kitten_tts_flutter")
+        channel = MethodChannel(flutterPluginBinding.binaryMessenger, "kitten_flutter")
         channel.setMethodCallHandler(this)
     }
 
