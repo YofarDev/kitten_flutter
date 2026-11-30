@@ -1,0 +1,46 @@
+kitten_flutter
+Copyright 2026 YofarDev
+
+This plugin's own source code is licensed under the Apache License, Version 2.0
+(see LICENSE).
+
+WARNING: this plugin links against and ships espeak-ng, which is licensed under
+the GPL-3.0-or-later. An application that distributes this plugin is a combined
+work and must comply with the GPLv3. See the README for details.
+
+-------------------------------------------------------------------------------
+Third-party software included in this package
+-------------------------------------------------------------------------------
+
+1. espeak-ng 1.52.0
+   https://github.com/espeak-ng/espeak-ng
+   License: GNU General Public License v3.0 or later (GPL-3.0-or-later)
+   Full text: third_party/espeak-ng/COPYING
+   Vendored in third_party/espeak-ng and compiled into the native libraries
+   shipped with the plugin (macOS, iOS, Android). Its compiled voice and
+   dictionary data is bundled in assets/espeak-ng-data. The Russian dictionary
+   is downloaded at runtime from the espeakng_loader 0.2.4 PyPI wheel.
+
+   Components bundled with espeak-ng, under their own terms:
+   - ucd-tools (src/ucd-tools): Unicode character data helpers, licensed under
+     the Unicode terms, Copyright 1991-2018 Unicode, Inc.
+     (third_party/espeak-ng/COPYING.UCD)
+   - Parts under the Apache License 2.0
+     (third_party/espeak-ng/COPYING.APACHE)
+   - Parts under the BSD 2-Clause license, including code taken from the NetBSD
+     getopt_long implementation (third_party/espeak-ng/COPYING.BSD2)
+   See third_party/espeak-ng/README.md and COPYING for the authoritative
+   attribution of each file.
+
+-------------------------------------------------------------------------------
+Software and models used at runtime but not distributed
+-------------------------------------------------------------------------------
+
+2. KittenTTS 2 nano models (KittenML)
+   https://huggingface.co/KittenML/kitten-tts-2-nano
+   Downloaded at runtime from Hugging Face (pinned revision
+   0843ae614780b04e4260c91b601e374c4b81250d); not distributed with this
+   package. Refer to the model card for the license that applies to the models.
+
+3. Pub dependencies (flutter_onnxruntime, audioplayers, dio, archive, ...)
+   are resolved by pub and carry their own licenses.

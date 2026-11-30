@@ -1,5 +1,5 @@
 name: kitten_flutter
-description: On-device text-to-speech for Flutter powered by KittenTTS 2 nano. Runs fully offline with 9 languages and per-language voices.
+description: On-device text-to-speech for Flutter powered by KittenTTS 2 nano. Runs offline with 8 languages and per-language voices. Bundles GPL-3.0 espeak-ng, see README.
 version: 0.1.0
 homepage: https://github.com/KittenML/KittenTTS
 repository: https://github.com/YofarDev/kitten_flutter

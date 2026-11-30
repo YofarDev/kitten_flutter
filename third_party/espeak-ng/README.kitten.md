@@ -21,8 +21,8 @@ Only what is needed to build `libespeak-ng` for text to IPA:
 ## What was removed
 
 `dictsource/`, `phsource/`, `espeak-ng-data/`, `data/` (voice/dictionary
-sources: the compiled data is downloaded at runtime by the plugin, 1.52 data
-from the same release), `docs/`, `tests/`, `android/`, `emscripten/`,
+sources: the plugin bundles compiled 1.52.0 data from the espeakng_loader
+wheel in assets/espeak-ng-data, see scripts/make_espeak_data_subset.py), `docs/`, `tests/`, `android/`, `emscripten/`,
 `fastlane/`, `vim/`, `_layouts/`, `tools/`, `m4/`, autotools and CMake files,
 the `espeak-ng` / `speak-ng` command line tools, `src/windows/`,
 `src/speechPlayer/`, man pages, and `src/ucd-tools` docs/tests/tools/data.
