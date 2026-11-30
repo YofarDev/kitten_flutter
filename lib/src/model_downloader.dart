@@ -57,9 +57,19 @@ class ModelDownloader {
   /// The shared instance.
   static final ModelDownloader instance = ModelDownloader._();
 
-  /// Hugging Face base URL of the KittenTTS 2 nano repository.
+  /// Commit of `KittenML/kitten-tts-2-nano` the plugin is built against.
+  ///
+  /// Files are fetched from this exact revision (never `main`), so a model
+  /// update upstream cannot change what an installed app downloads. The cache
+  /// folder name contains its short form ([modelDirName]): bumping the
+  /// revision starts a fresh cache.
+  static const String modelRevision =
+      '0843ae614780b04e4260c91b601e374c4b81250d';
+
+  /// Hugging Face base URL of the KittenTTS 2 nano repository, pinned to
+  /// [modelRevision].
   static const String huggingFaceBase =
-      'https://huggingface.co/KittenML/kitten-tts-2-nano/resolve/main';
+      'https://huggingface.co/KittenML/kitten-tts-2-nano/resolve/$modelRevision';
 
   /// Pinned wheel of the Python `espeakng-loader` 0.2.4 package (a zip). Every
   /// platform wheel holds the same espeak-ng 1.52.0 data; Russian's dictionary
@@ -98,8 +108,9 @@ class ModelDownloader {
         _ => const [],
       };
 
-  /// Name of the cache folder. Versioned so a model bump never reuses stale files.
-  static const String modelDirName = 'kitten_models_v1';
+  /// Name of the cache folder. It embeds the short [modelRevision], so a model
+  /// bump never reuses stale files.
+  static const String modelDirName = 'kitten_models_v1_0843ae61';
 
   /// Name of the extracted espeak-ng data folder inside the cache.
   static const String espeakDataDirName = 'espeak-ng-data';
@@ -110,6 +121,9 @@ class ModelDownloader {
   static const Duration _connectTimeout = Duration(seconds: 15);
   static const Duration _sendTimeout = Duration(seconds: 15);
   static const Duration _receiveTimeout = Duration(minutes: 5);
+
+  /// Base URL the model files are downloaded from (see [huggingFaceBase]).
+  String modelBaseUrl = huggingFaceBase;
 
   /// URL of the wheel the extra espeak-ng data (Russian) is downloaded from.
   String espeakWheelUrl = defaultEspeakWheelUrl;
@@ -213,12 +227,61 @@ class ModelDownloader {
       final dest = File('${dir.path}/${entry.value}');
       if (dest.existsSync()) continue;
       if (!available.contains(entry.key)) continue;
-      dest.parent.createSync(recursive: true);
-      final data = await rootBundle.load(entry.key);
-      final tmp = File('${dest.path}.tmp');
-      await tmp.writeAsBytes(
-          data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
-      await tmp.rename(dest.path);
+      await _once(dest.path, () async {
+        if (dest.existsSync()) return;
+        dest.parent.createSync(recursive: true);
+        final data = await rootBundle.load(entry.key);
+        final tmp = File(_tmpPath(dest.path));
+        try {
+          await tmp.writeAsBytes(
+              data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+          await tmp.rename(dest.path);
+        } finally {
+          if (tmp.existsSync()) tmp.deleteSync();
+        }
+      });
+    }
+  }
+
+  // In-flight work per destination: concurrent callers share one future
+  // instead of writing the same file twice.
+  final Map<String, Future<void>> _inflight = {};
+  int _tmpSeq = 0;
+
+  /// A temporary name next to [dest], unique per call, so two writers (even in
+  /// two processes) never share a partial file.
+  String _tmpPath(String dest) =>
+      '$dest.${pid}_${_tmpSeq++}_${DateTime.now().microsecondsSinceEpoch}.tmp';
+
+  /// Runs [task] once per [key] at a time: a caller arriving while it is in
+  /// flight awaits the running one. When that run was cancelled by another
+  /// caller's token and [cancelToken] is still live, the caller runs [task]
+  /// itself.
+  Future<void> _once(
+    String key,
+    Future<void> Function() task, {
+    CancelToken? cancelToken,
+  }) async {
+    while (true) {
+      final running = _inflight[key];
+      if (running == null) {
+        final future = task();
+        _inflight[key] = future;
+        try {
+          await future;
+        } finally {
+          if (identical(_inflight[key], future)) _inflight.remove(key);
+        }
+        return;
+      }
+      try {
+        await running;
+        return;
+      } on DioException catch (e) {
+        final cancelledByOther = e.type == DioExceptionType.cancel &&
+            !(cancelToken?.isCancelled ?? false);
+        if (!cancelledByOther) rethrow;
+      }
     }
   }
 
@@ -236,11 +299,24 @@ class ModelDownloader {
     File dest,
     CancelToken? cancelToken,
     void Function(double progress) onFileProgress,
+  ) =>
+      _once(
+        dest.path,
+        () => _downloadFileOnce(dio, url, dest, cancelToken, onFileProgress),
+        cancelToken: cancelToken,
+      );
+
+  Future<void> _downloadFileOnce(
+    Dio dio,
+    String url,
+    File dest,
+    CancelToken? cancelToken,
+    void Function(double progress) onFileProgress,
   ) async {
     dest.parent.createSync(recursive: true);
-    final tmp = File('${dest.path}.tmp');
+    final tmp = File(_tmpPath(dest.path));
     try {
-      await dio.download(
+      final response = await dio.download(
         url,
         tmp.path,
         cancelToken: cancelToken,
@@ -250,10 +326,24 @@ class ModelDownloader {
       if (!tmp.existsSync() || tmp.lengthSync() == 0) {
         throw FileSystemException('Downloaded file is empty', dest.path);
       }
+      // A connection cut short can still look like a finished download:
+      // compare with the announced size (not for compressed transfers, where
+      // the header counts the compressed bytes).
+      final announced = int.tryParse(
+          response.headers.value(Headers.contentLengthHeader) ?? '');
+      final encoded = response.headers.value('content-encoding');
+      if (announced != null &&
+          announced > 0 &&
+          (encoded == null || encoded == 'identity') &&
+          tmp.lengthSync() != announced) {
+        throw FileSystemException(
+          'Download truncated: got ${tmp.lengthSync()} of $announced bytes',
+          dest.path,
+        );
+      }
       await tmp.rename(dest.path);
-    } catch (_) {
+    } finally {
       if (tmp.existsSync()) tmp.deleteSync();
-      rethrow;
     }
   }
 
@@ -286,7 +376,7 @@ class ModelDownloader {
       }
       await _downloadFile(
         dio,
-        '$huggingFaceBase/$relative',
+        '$modelBaseUrl/$relative',
         file,
         cancelToken,
         (p) => onProgress?.call(completed, total, relative, p),
@@ -318,6 +408,15 @@ class ModelDownloader {
   Future<bool> ensureEspeakData() async {
     if (espeakDataPathOverride != null) return espeakDataExists();
     final dir = await _modelDir;
+    var result = false;
+    await _once('espeak-data:${dir.path}', () async {
+      result = await _ensureEspeakDataOnce(dir);
+    });
+    // A caller that joined a run still needs the answer for its own cache.
+    return result || await espeakDataExists();
+  }
+
+  Future<bool> _ensureEspeakDataOnce(Directory dir) async {
     final target = Directory('${dir.path}/$espeakDataDirName');
     final marker = File('${target.path}/$espeakDataMarker');
     if (marker.existsSync() &&
@@ -380,28 +479,23 @@ class ModelDownloader {
     final dir = await _modelDir;
     final client = dio ?? _newDio();
     final wheel = File('${dir.path}/espeak-ng-data.wheel');
-    try {
-      await _downloadFile(
-        client,
-        espeakWheelUrl,
-        wheel,
-        cancelToken,
-        (p) => onFileProgress?.call(p),
-      );
-      final wheelPath = wheel.path;
-      final destDir = '${dir.path}/$espeakDataDirName';
-      final expected = espeakWheelSha256;
-      await Isolate.run(() {
-        extractEspeakExtrasFromWheel(
-          File(wheelPath).readAsBytesSync(),
-          destDir,
-          wanted,
-          expectedSha256: expected,
+    final destDir = '${dir.path}/$espeakDataDirName';
+    final url = espeakWheelUrl;
+    final expected = espeakWheelSha256;
+    await _once('extras:$destDir:${wanted.join(',')}', () async {
+      try {
+        await _downloadFile(
+          client,
+          url,
+          wheel,
+          cancelToken,
+          (p) => onFileProgress?.call(p),
         );
-      });
-    } finally {
-      if (wheel.existsSync()) wheel.deleteSync();
-    }
+        await _extractInIsolate(wheel.path, destDir, wanted, expected);
+      } finally {
+        if (wheel.existsSync()) wheel.deleteSync();
+      }
+    }, cancelToken: cancelToken);
   }
 
   /// Verifies [wheelBytes] against [expectedSha256] and writes the [wanted]
@@ -416,6 +510,15 @@ class ModelDownloader {
     List<String> wanted, {
     required String expectedSha256,
   }) {
+    for (final rel in wanted) {
+      final parts = rel.split('/');
+      if (rel.isEmpty ||
+          rel.startsWith('/') ||
+          rel.contains('\\') ||
+          parts.any((p) => p.isEmpty || p == '.' || p == '..')) {
+        throw ArgumentError.value(rel, 'wanted', 'unsafe relative path');
+      }
+    }
     final actual = sha256.convert(wheelBytes).toString();
     if (actual != expectedSha256.toLowerCase()) {
       throw FormatException(
@@ -426,9 +529,15 @@ class ModelDownloader {
     final archive = ZipDecoder().decodeBytes(wheelBytes);
     final found = <String, List<int>>{};
     for (final f in archive) {
-      if (!f.isFile || !f.name.startsWith(wheelDataPrefix)) continue;
+      if (!f.name.startsWith(wheelDataPrefix)) continue;
       final rel = f.name.substring(wheelDataPrefix.length);
-      if (wanted.contains(rel)) found[rel] = f.content;
+      if (!wanted.contains(rel)) continue;
+      // Only regular files are ever written: links are refused.
+      if (f.isSymbolicLink || (f.mode & 0xf000) == 0xa000) {
+        throw FormatException('wheel entry $wheelDataPrefix$rel is a link');
+      }
+      if (!f.isFile) continue;
+      found[rel] = f.content;
     }
     for (final rel in wanted) {
       if (!found.containsKey(rel)) {
@@ -438,9 +547,14 @@ class ModelDownloader {
     for (final entry in found.entries) {
       final out = File('$destDir/${entry.key}');
       out.parent.createSync(recursive: true);
-      final tmp = File('${out.path}.tmp');
-      tmp.writeAsBytesSync(entry.value);
-      tmp.renameSync(out.path);
+      final tmp =
+          File('${out.path}.$pid.${DateTime.now().microsecondsSinceEpoch}.tmp');
+      try {
+        tmp.writeAsBytesSync(entry.value);
+        tmp.renameSync(out.path);
+      } finally {
+        if (tmp.existsSync()) tmp.deleteSync();
+      }
     }
   }
 
@@ -448,6 +562,16 @@ class ModelDownloader {
   Future<void> deleteLanguage(TTSLanguage language) async {
     final dir = await _modelDir;
     for (final relative in [language.modelFile, language.voicesFile]) {
+      final file = File('${dir.path}/$relative');
+      if (file.existsSync()) file.deleteSync();
+    }
+  }
+
+  /// Deletes the cached files named by [relativePaths] (relative to the cache;
+  /// missing ones are ignored). Used to drop exactly the files found corrupt.
+  Future<void> deleteCached(Iterable<String> relativePaths) async {
+    final dir = await _modelDir;
+    for (final relative in relativePaths) {
       final file = File('${dir.path}/$relative');
       if (file.existsSync()) file.deleteSync();
     }
@@ -473,3 +597,22 @@ class ModelDownloader {
   Future<String> get espeakDataPath async =>
       espeakDataPathOverride ?? await filePath(espeakDataDirName);
 }
+
+/// Verifies and extracts the wheel in a separate isolate. A top-level function
+/// taking plain values only: a closure created inside [ModelDownloader] would
+/// share its context with the progress callbacks (which may capture UI
+/// objects) and could not be sent to the isolate.
+Future<void> _extractInIsolate(
+  String wheelPath,
+  String destDir,
+  List<String> wanted,
+  String expectedSha256,
+) =>
+    Isolate.run(() {
+      ModelDownloader.extractEspeakExtrasFromWheel(
+        File(wheelPath).readAsBytesSync(),
+        destDir,
+        wanted,
+        expectedSha256: expectedSha256,
+      );
+    });

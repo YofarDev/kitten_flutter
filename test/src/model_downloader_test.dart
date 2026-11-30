@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -22,13 +23,20 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('ModelDownloader constants', () {
-    test('cache folder is versioned', () {
-      expect(ModelDownloader.modelDirName, 'kitten_models_v1');
+    test('the model revision is pinned and tied to the cache folder', () {
+      expect(ModelDownloader.modelRevision,
+          '0843ae614780b04e4260c91b601e374c4b81250d');
+      expect(ModelDownloader.huggingFaceBase,
+          endsWith('/resolve/${ModelDownloader.modelRevision}'));
+      expect(ModelDownloader.modelDirName,
+          endsWith(ModelDownloader.modelRevision.substring(0, 8)));
     });
 
     test('URLs point to the expected sources', () {
-      expect(ModelDownloader.huggingFaceBase,
-          'https://huggingface.co/KittenML/kitten-tts-2-nano/resolve/main');
+      expect(
+          ModelDownloader.huggingFaceBase,
+          'https://huggingface.co/KittenML/kitten-tts-2-nano/resolve/'
+          '0843ae614780b04e4260c91b601e374c4b81250d');
       expect(
           ModelDownloader.defaultEspeakWheelUrl,
           startsWith('https://files.pythonhosted.org/packages/a8/26/'
@@ -85,6 +93,40 @@ void main() {
         throwsA(isA<FormatException>()
             .having((e) => e.message, 'message', contains('checksum'))),
       );
+      expect(Directory('${tmp.path}/out').existsSync(), isFalse);
+    });
+
+    test('refuses a link entry and writes nothing', () {
+      final archive = Archive()
+        ..addFile(ArchiveFile.symlink(
+            'espeakng_loader/espeak-ng-data/ru_dict', '/etc/passwd'));
+      final bytes = Uint8List.fromList(ZipEncoder().encode(archive));
+      expect(
+        () => ModelDownloader.extractEspeakExtrasFromWheel(
+          bytes,
+          '${tmp.path}/out',
+          ['ru_dict'],
+          expectedSha256: shaOf(bytes),
+        ),
+        throwsA(isA<FormatException>()
+            .having((e) => e.message, 'message', contains('link'))),
+      );
+      expect(Directory('${tmp.path}/out').existsSync(), isFalse);
+    });
+
+    test('rejects absolute and parent-relative wanted paths', () {
+      for (final bad in ['../evil', '/abs/path', 'a/../../b', 'a//b', '']) {
+        expect(
+          () => ModelDownloader.extractEspeakExtrasFromWheel(
+            wheel,
+            '${tmp.path}/out',
+            [bad],
+            expectedSha256: shaOf(wheel),
+          ),
+          throwsArgumentError,
+          reason: bad,
+        );
+      }
       expect(Directory('${tmp.path}/out').existsSync(), isFalse);
     });
 
@@ -249,6 +291,165 @@ void main() {
           File('${tmp.path}/kitten_tts_2_nano_fr.onnx').existsSync(), isFalse);
       expect(File('${tmp.path}/voices_fr.npz').existsSync(), isFalse);
       expect(File('${tmp.path}/config.json').existsSync(), isTrue);
+    });
+  });
+
+  group('downloads over loopback HTTP', () {
+    late Directory tmp;
+    late HttpServer server;
+    final hits = <String, int>{};
+    final downloader = ModelDownloader.instance;
+    final wheel = wheelOf({
+      'espeakng_loader/espeak-ng-data/ru_dict': 'RU',
+      'espeakng_loader/espeak-ng-data/lang/zle/ru': 'name Russian',
+    });
+    final files = <String, List<int>>{};
+
+    setUp(() async {
+      HttpOverrides.global = null;
+      tmp = Directory.systemTemp.createTempSync('kitten_dl_');
+      hits.clear();
+      files
+        ..clear()
+        ..addAll({
+          '/config.json': utf8.encode('{"sample_rate": 24000}'),
+          '/vocab.json': utf8.encode('{"a": 1}'),
+          '/kitten_tts_2_nano_fr.onnx': List.filled(5000, 1),
+          '/voices_fr.npz': List.filled(3000, 2),
+          '/kitten_tts_2_nano_de.onnx': List.filled(4000, 3),
+          '/voices_de.npz': List.filled(2000, 4),
+          '/kitten_tts_2_nano_ru.onnx': List.filled(4000, 5),
+          '/voices_ru.npz': List.filled(2000, 6),
+          '/x.whl': wheel,
+        });
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((req) async {
+        final path = req.uri.path;
+        hits[path] = (hits[path] ?? 0) + 1;
+        final body = files[path];
+        if (body == null) {
+          req.response.statusCode = 404;
+          await req.response.close();
+          return;
+        }
+        // slow enough for concurrent callers to overlap
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        req.response.add(body);
+        await req.response.close();
+      });
+      downloader.debugCacheDirOverride = tmp;
+      downloader.modelBaseUrl = 'http://127.0.0.1:${server.port}';
+      downloader.espeakWheelUrl = 'http://127.0.0.1:${server.port}/x.whl';
+      downloader.espeakWheelSha256 = shaOf(wheel);
+    });
+
+    tearDown(() async {
+      downloader.debugCacheDirOverride = null;
+      downloader.modelBaseUrl = ModelDownloader.huggingFaceBase;
+      downloader.espeakWheelUrl = ModelDownloader.defaultEspeakWheelUrl;
+      downloader.espeakWheelSha256 = ModelDownloader.defaultEspeakWheelSha256;
+      await server.close(force: true);
+      tmp.deleteSync(recursive: true);
+    });
+
+    List<String> leftovers() => [
+          for (final e in tmp.listSync(recursive: true))
+            if (e.path.endsWith('.tmp') || e.path.endsWith('.wheel')) e.path,
+        ];
+
+    test('concurrent downloads of two languages share config and vocab',
+        () async {
+      await Future.wait([
+        downloader.downloadLanguage(TTSLanguage.french),
+        downloader.downloadLanguage(TTSLanguage.german),
+        downloader.downloadLanguage(TTSLanguage.french),
+      ]);
+      expect(hits['/config.json'], 1);
+      expect(hits['/vocab.json'], 1);
+      expect(hits['/kitten_tts_2_nano_fr.onnx'], 1);
+      expect(File('${tmp.path}/config.json').readAsStringSync(),
+          '{"sample_rate": 24000}');
+      expect(File('${tmp.path}/kitten_tts_2_nano_fr.onnx').lengthSync(), 5000);
+      expect(File('${tmp.path}/voices_de.npz').lengthSync(), 2000);
+      expect(leftovers(), isEmpty);
+    });
+
+    test('concurrent Russian extras download the wheel once', () async {
+      Directory('${tmp.path}/espeak-ng-data').createSync();
+      File('${tmp.path}/espeak-ng-data/phontab').writeAsStringSync('x');
+      await Future.wait([
+        downloader.downloadEspeakExtras(TTSLanguage.russian),
+        downloader.downloadEspeakExtras(TTSLanguage.russian),
+      ]);
+      expect(hits['/x.whl'], 1);
+      expect(
+          File('${tmp.path}/espeak-ng-data/ru_dict').readAsStringSync(), 'RU');
+      expect(leftovers(), isEmpty);
+    });
+
+    test('concurrent ensureEspeakData calls copy once and both succeed',
+        () async {
+      final results = await Future.wait(
+          [downloader.ensureEspeakData(), downloader.ensureEspeakData()]);
+      expect(results, [true, true]);
+      expect(File('${tmp.path}/espeak-ng-data/phontab').existsSync(), isTrue);
+      expect(Directory('${tmp.path}/espeak-ng-data.partial').existsSync(),
+          isFalse);
+    });
+
+    test(
+        'a progress callback capturing a ReceivePort does not break the '
+        'isolate extraction', () async {
+      Directory('${tmp.path}/espeak-ng-data').createSync();
+      File('${tmp.path}/espeak-ng-data/phontab').writeAsStringSync('x');
+      final port = ReceivePort();
+      final seen = <Object?>[];
+      final sub = port.listen(seen.add);
+      try {
+        // The closures capture `port`, which cannot be sent to an isolate.
+        await downloader.downloadLanguage(
+          TTSLanguage.russian,
+          onProgress: (done, total, file, p) =>
+              port.sendPort.send('$file:$done/$total'),
+        );
+        expect(File('${tmp.path}/espeak-ng-data/ru_dict').existsSync(), isTrue);
+        File('${tmp.path}/espeak-ng-data/ru_dict').deleteSync();
+        await downloader.downloadEspeakExtras(
+          TTSLanguage.russian,
+          onFileProgress: (p) => port.sendPort.send(p),
+        );
+      } finally {
+        await sub.cancel();
+        port.close();
+      }
+      expect(seen, isNotEmpty);
+      expect(File('${tmp.path}/espeak-ng-data/ru_dict').existsSync(), isTrue);
+    });
+
+    test('a truncated download is rejected and leaves nothing behind',
+        () async {
+      await server.close(force: true);
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      downloader.modelBaseUrl = 'http://127.0.0.1:${server.port}';
+      server.listen((req) async {
+        req.response.contentLength = 1000;
+        final socket = await req.response.detachSocket();
+        socket.add(List.filled(400, 9));
+        await socket.flush();
+        socket.destroy();
+      });
+      await expectLater(
+        downloader.downloadLanguage(TTSLanguage.french),
+        throwsA(anything),
+      );
+      expect(File('${tmp.path}/config.json').existsSync(), isFalse);
+      expect(leftovers(), isEmpty);
+    });
+
+    test('a complete download matching its length header is accepted',
+        () async {
+      await downloader.downloadLanguage(TTSLanguage.french);
+      expect(File('${tmp.path}/voices_fr.npz').lengthSync(), 3000);
     });
   });
 }

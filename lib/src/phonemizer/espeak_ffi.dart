@@ -6,19 +6,32 @@ library;
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 import 'package:logger/logger.dart';
 
 final Logger _log = Logger(printer: SimplePrinter(), level: Level.warning);
 
-/// `espeak_Initialize` output mode: synchronous, no audio (what phonemizer
-/// uses).
-const int _audioOutputSynchronous = 0x02;
+/// `ENOUTPUT_MODE_SYNCHRONOUS` of `espeak_ng_InitializeOutput`: synchronous,
+/// no audio playback (what phonemizer uses).
+const int _outputModeSynchronous = 0x0001;
 
-/// `espeakINITIALIZE_DONT_EXIT`: report init errors instead of calling
-/// `exit(1)`.
-const int _initializeDontExit = 0x8000;
+/// `ENS_OK`, the success status of the `espeak_ng_*` functions.
+const int _statusOk = 0;
+
+/// Files espeak-ng cannot start without (the data folder must hold them, not
+/// empty).
+const List<String> _requiredDataFiles = [
+  'phontab',
+  'phondata',
+  'phonindex',
+  'intonations',
+];
+
+/// Name of the process-wide environment variable recording which isolate
+/// holds espeak-ng (see [EspeakRuntime]).
+const String _ownerVariable = 'KITTEN_ESPEAK_OWNER';
 
 /// `espeak_TextToPhonemes` text mode: UTF-8 input.
 const int _textModeUtf8 = 1;
@@ -47,9 +60,13 @@ final class EspeakVoiceStruct extends Struct {
   external Pointer<Utf8> identifier;
 }
 
-typedef EspeakInitializeNative = Int32 Function(
-    Int32, Int32, Pointer<Utf8>, Int32);
-typedef EspeakInitializeFn = int Function(int, int, Pointer<Utf8>, int);
+typedef EspeakInitializePathNative = Void Function(Pointer<Utf8>);
+typedef EspeakInitializePathFn = void Function(Pointer<Utf8>);
+typedef EspeakNgInitializeNative = Int32 Function(Pointer<Pointer<Void>>);
+typedef EspeakNgInitializeFn = int Function(Pointer<Pointer<Void>>);
+typedef EspeakInitializeOutputNative = Int32 Function(
+    Int32, Int32, Pointer<Utf8>);
+typedef EspeakInitializeOutputFn = int Function(int, int, Pointer<Utf8>);
 typedef EspeakSetVoiceByNameNative = Int32 Function(Pointer<Utf8>);
 typedef EspeakSetVoiceByNameFn = int Function(Pointer<Utf8>);
 typedef EspeakTextToPhonemesNative = Pointer<Utf8> Function(
@@ -77,9 +94,12 @@ typedef EspeakListVoicesFn = Pointer<Pointer<EspeakVoiceStruct>> Function(
 class EspeakFfi {
   /// Binds the espeak-ng functions found in [library].
   EspeakFfi(this.library, this.libraryId)
-      : initialize =
-            library.lookupFunction<EspeakInitializeNative, EspeakInitializeFn>(
-                'espeak_Initialize'),
+      : initializePath = library.lookupFunction<EspeakInitializePathNative,
+            EspeakInitializePathFn>('espeak_ng_InitializePath'),
+        initialize = library.lookupFunction<EspeakNgInitializeNative,
+            EspeakNgInitializeFn>('espeak_ng_Initialize'),
+        initializeOutput = library.lookupFunction<EspeakInitializeOutputNative,
+            EspeakInitializeOutputFn>('espeak_ng_InitializeOutput'),
         setVoiceByName = library
             .lookupFunction<EspeakSetVoiceByNameNative, EspeakSetVoiceByNameFn>(
           'espeak_SetVoiceByName',
@@ -103,8 +123,14 @@ class EspeakFfi {
   /// Identifier of the library (path or name it was opened with).
   final String libraryId;
 
-  /// `espeak_Initialize`.
-  final EspeakInitializeFn initialize;
+  /// `espeak_ng_InitializePath`.
+  final EspeakInitializePathFn initializePath;
+
+  /// `espeak_ng_Initialize`: loads the data, returns an `espeak_ng_STATUS`.
+  final EspeakNgInitializeFn initialize;
+
+  /// `espeak_ng_InitializeOutput`: returns an `espeak_ng_STATUS`.
+  final EspeakInitializeOutputFn initializeOutput;
 
   /// `espeak_SetVoiceByName`.
   final EspeakSetVoiceByNameFn setVoiceByName;
@@ -159,11 +185,118 @@ class EspeakFfi {
   }
 }
 
+typedef _GetenvNative = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _GetenvFn = Pointer<Utf8> Function(Pointer<Utf8>);
+typedef _SetenvNative = Int32 Function(Pointer<Utf8>, Pointer<Utf8>, Int32);
+typedef _SetenvFn = int Function(Pointer<Utf8>, Pointer<Utf8>, int);
+typedef _PutenvSNative = Int32 Function(Pointer<Utf8>, Pointer<Utf8>);
+typedef _PutenvSFn = int Function(Pointer<Utf8>, Pointer<Utf8>);
+
+/// Records, in a process-wide environment variable, which isolate holds
+/// espeak-ng. Dart statics are per isolate, but espeak-ng's globals are per
+/// process, so the in-isolate reference count alone cannot see another
+/// isolate using the library.
+class _ProcessOwner {
+  static final DynamicLibrary? _libc = _openLibc();
+  static final _GetenvFn? _getenv = _find(
+    () => _libc?.lookupFunction<_GetenvNative, _GetenvFn>('getenv'),
+  );
+  static final _SetenvFn? _setenv = Platform.isWindows
+      ? null
+      : _find(
+          () => _libc?.lookupFunction<_SetenvNative, _SetenvFn>('setenv'),
+        );
+  static final _PutenvSFn? _putenvS = !Platform.isWindows
+      ? null
+      : _find(
+          () => _libc?.lookupFunction<_PutenvSNative, _PutenvSFn>('_putenv_s'),
+        );
+
+  static DynamicLibrary? _openLibc() {
+    try {
+      return Platform.isWindows
+          ? DynamicLibrary.open('ucrtbase.dll')
+          : DynamicLibrary.process();
+    } on Object {
+      return null;
+    }
+  }
+
+  static T? _find<T>(T? Function() lookup) {
+    try {
+      return lookup();
+    } on Object {
+      return null;
+    }
+  }
+
+  /// A token identifying the current isolate.
+  static String get _me =>
+      '${Isolate.current.debugName}:${Isolate.current.controlPort.hashCode}';
+
+  static String? _read() {
+    final get = _getenv;
+    if (get == null) return null;
+    final name = _ownerVariable.toNativeUtf8();
+    try {
+      final value = get(name);
+      if (value == nullptr) return null;
+      final text = value.toDartString();
+      return text.isEmpty ? null : text;
+    } finally {
+      malloc.free(name);
+    }
+  }
+
+  static void _write(String value) {
+    final name = _ownerVariable.toNativeUtf8();
+    final v = value.toNativeUtf8();
+    try {
+      if (_setenv != null) {
+        _setenv!(name, v, 1);
+      } else {
+        _putenvS?.call(name, v);
+      }
+    } finally {
+      malloc.free(name);
+      malloc.free(v);
+    }
+  }
+
+  /// Marks this isolate as the holder of espeak-ng.
+  ///
+  /// Throws [StateError] when another isolate holds it. A different isolate
+  /// that is also named `main` is a hot restart of the same app: it takes
+  /// over (the old isolate is gone).
+  static void claim() {
+    final owner = _read();
+    final me = _me;
+    if (owner != null && owner != me) {
+      final bothMain = owner.startsWith('main:') && me.startsWith('main:');
+      if (!bothMain) {
+        throw StateError(
+          'espeak-ng is already in use by another isolate ($owner). '
+          'It keeps process-wide state: use it from one isolate per process, '
+          'and dispose every EspeakG2P / KittenTTS there first.',
+        );
+      }
+      _log.w('espeak-ng owner changed from $owner to $me (hot restart?)');
+    }
+    _write(me);
+  }
+
+  /// Clears the mark when it is this isolate's.
+  static void unclaim() {
+    if (_read() == _me) _write('');
+  }
+}
+
 /// Process-wide espeak-ng instance.
 ///
 /// espeak-ng keeps all its state in globals and is not thread-safe, so the
 /// library is initialized once per loaded library and shared by every
-/// `EspeakG2P`. The selected voice is tracked and re-selected only when a
+/// `EspeakG2P`. One isolate per process may use it at a time: acquiring from
+/// a second isolate while the first holds it throws a [StateError]. The selected voice is tracked and re-selected only when a
 /// different voice is requested, so two G2P objects with different voices can
 /// coexist (each call re-selects its own voice first).
 class EspeakRuntime {
@@ -217,7 +350,9 @@ class EspeakRuntime {
     }
 
     final data = _resolveDataDir(dataPath);
+    _checkDataFiles(data);
     final ffi = EspeakFfi.open(libraryPath: libraryPath);
+    _ProcessOwner.claim();
 
     Directory? linkDir;
     var effectivePath = data;
@@ -230,6 +365,7 @@ class EspeakRuntime {
         effectivePath = linkDir.path;
       } on FileSystemException catch (e) {
         linkDir?.deleteSync(recursive: true);
+        _ProcessOwner.unclaim();
         throw StateError(
           'The espeak-ng data path is longer than ${_maxDataPathBytes - 1} '
           'bytes and a shorter link to it cannot be made: $e',
@@ -239,21 +375,39 @@ class EspeakRuntime {
     }
 
     final arg = effectivePath.toNativeUtf8();
-    final rate = ffi.initialize(
-      _audioOutputSynchronous,
-      0,
-      arg,
-      _initializeDontExit,
-    );
-    if (rate <= 0) {
+    // The espeak_ng_* calls report real statuses; `espeak_Initialize` only
+    // returns the sample rate, which stays valid after an earlier init even
+    // when the data of this one failed to load.
+    ffi.initializePath(arg);
+    var status = ffi.initialize(nullptr);
+    if (status == _statusOk) {
+      status = ffi.initializeOutput(_outputModeSynchronous, 0, nullptr);
+    }
+    if (status != _statusOk) {
       malloc.free(arg);
       linkDir?.deleteSync(recursive: true);
-      throw StateError('espeak_Initialize failed (data: $dataPath)');
+      _ProcessOwner.unclaim();
+      throw StateError(
+        'espeak-ng failed to initialize (status 0x'
+        '${status.toRadixString(16)}, data: $dataPath)',
+      );
     }
     final runtime = EspeakRuntime._(ffi, dataPath, arg, linkDir);
     runtime._refCount = 1;
     _instance = runtime;
     return runtime;
+  }
+
+  /// Throws when a file espeak-ng needs is missing or empty in [dir].
+  static void _checkDataFiles(String dir) {
+    for (final name in _requiredDataFiles) {
+      final file = File('$dir/$name');
+      if (!file.existsSync() || file.lengthSync() == 0) {
+        throw StateError(
+          'espeak-ng data in "$dir" is incomplete: $name is missing or empty',
+        );
+      }
+    }
   }
 
   static String _normalize(String p) =>
@@ -284,6 +438,7 @@ class EspeakRuntime {
       return;
     }
     _ffi.terminate();
+    _ProcessOwner.unclaim();
     malloc.free(_dataArg);
     _linkDir?.deleteSync(recursive: true);
     if (identical(_instance, this)) {

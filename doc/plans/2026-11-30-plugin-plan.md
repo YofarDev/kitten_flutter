@@ -31,7 +31,7 @@ lib/src/tts_result.dart                          # same WAV writer as supertonic
 lib/src/tts_audio_player.dart                    # audioplayers wrapper (same pattern)
 lib/src/tts_languages.dart                       # 8 languages, espeak voice codes, model filenames
 lib/src/tts_voices.dart                          # voice catalog (Juliette/Gabriel/Nicolas fr; etc.)
-lib/src/model_downloader.dart                   # HF auto-download, versioned cache kitten_models_v1
+lib/src/model_downloader.dart                   # HF auto-download, versioned cache kitten_models_v1_0843ae61
 lib/src/npy_reader.dart                         # npz(zip)/npy float32 parser
 lib/src/phonemizer/espeak_ffi.dart               # dart:ffi: espeak_Initialize, espeak_SetVoiceByName,
                                                  #   espeak_TextToPhonemes (IPA+tie mode flags)
@@ -53,8 +53,8 @@ example/                                         # demo app (French default, voi
 
 ### Model loading (supertonic pattern, adapted)
 
-`ModelDownloader` singleton, cache `kitten_models_v1` under app-support:
-- Per-language lazy download from `https://huggingface.co/KittenML/kitten-tts-2-nano/resolve/main`: `config.json`, `vocab.json`, `kitten_tts_2_nano_<lang>.onnx` (17.4 MB int8), `voices_<lang>.npz` — French total ≈ 19 MB.
+`ModelDownloader` singleton, cache `kitten_models_v1_0843ae61` under app-support:
+- Per-language lazy download from `https://huggingface.co/KittenML/kitten-tts-2-nano/resolve/0843ae614780b04e4260c91b601e374c4b81250d (pinned)`: `config.json`, `vocab.json`, `kitten_tts_2_nano_<lang>.onnx` (17.4 MB int8), `voices_<lang>.npz` — French total ≈ 19 MB.
 - espeak-ng-data tarball (6.9 MB, espeak-ng 1.52, from the sherpa-onnx tts-models release — verified URL) downloaded + extracted via `archive` package.
 - Same three-strategy `initialize()`: cached → bundled assets → download, with `preDownloadModels(onProgress:)` and `modelsReady()`.
 

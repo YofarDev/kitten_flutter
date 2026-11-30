@@ -34,7 +34,8 @@ Float32List postprocessChunk(
   var w = Float32List(wav.length);
   for (var i = 0; i < wav.length; i++) {
     final v = wav[i];
-    w[i] = v < -1 ? -1 : (v > 1 ? 1 : v);
+    // NaN / infinite samples become silence instead of poisoning the output.
+    w[i] = !v.isFinite ? 0 : (v < -1 ? -1 : (v > 1 ? 1 : v));
   }
   if (durations.isEmpty) return w;
 

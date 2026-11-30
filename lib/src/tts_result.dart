@@ -155,7 +155,10 @@ class TTSResult {
 
     // Write audio samples
     for (var i = 0; i < audioData.length; i++) {
-      final sample = (audioData[i].clamp(-1.0, 1.0) * 32767).round();
+      final value = audioData[i];
+      // NaN / infinite samples are written as silence.
+      final sample =
+          value.isFinite ? (value.clamp(-1.0, 1.0) * 32767).round() : 0;
       buffer.setInt16(offset + i * 2, sample, Endian.little);
     }
 

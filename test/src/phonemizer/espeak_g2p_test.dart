@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kitten_flutter/src/phonemizer/espeak_g2p.dart';
@@ -24,6 +25,34 @@ List<_Fixture> _loadFixtures() {
         e['expected'] as String,
       ),
   ];
+}
+
+/// Runs in another isolate (plain values only): tries to create a G2P.
+Future<String> _createInOtherIsolate(List<String> args) async {
+  try {
+    final g2p = await EspeakG2P.create(
+      dataPath: args[0],
+      voice: 'fr-fr',
+      libraryPath: args[1],
+    );
+    final out = g2p('Bonjour');
+    g2p.dispose();
+    return 'ok:$out';
+  } on StateError catch (e) {
+    return 'state:${e.message}';
+  }
+}
+
+/// A data folder made of links to [source] where `phondata` is [phondata].
+Directory _dataWithPhondata(String source, List<int> phondata) {
+  final dir = Directory.systemTemp.createTempSync('kitten_baddata_');
+  for (final e in Directory(source).listSync()) {
+    final name = e.uri.pathSegments.where((p) => p.isNotEmpty).last;
+    if (name == 'phondata') continue;
+    Link('${dir.path}/$name').createSync(e.path);
+  }
+  File('${dir.path}/phondata').writeAsBytesSync(phondata);
+  return dir;
 }
 
 void main() {
@@ -176,6 +205,81 @@ void main() {
       } finally {
         base.deleteSync(recursive: true);
       }
+    }, skip: skip);
+  });
+
+  group('EspeakG2P robustness', () {
+    test('a corrupt phondata is an error even after an earlier success',
+        () async {
+      final good = await EspeakG2P.create(
+        dataPath: env!.dataPath,
+        voice: 'fr-fr',
+        libraryPath: env.libraryPath,
+      );
+      good.dispose(); // the runtime terminates; the next create re-inits
+
+      final corrupt = _dataWithPhondata(env.dataPath, List.filled(100, 7));
+      final empty = _dataWithPhondata(env.dataPath, const []);
+      try {
+        await expectLater(
+          EspeakG2P.create(
+            dataPath: corrupt.path,
+            voice: 'fr-fr',
+            libraryPath: env.libraryPath,
+          ),
+          throwsA(isA<StateError>()
+              .having((e) => e.message, 'message', contains('status 0x'))),
+        );
+        await expectLater(
+          EspeakG2P.create(
+            dataPath: empty.path,
+            voice: 'fr-fr',
+            libraryPath: env.libraryPath,
+          ),
+          throwsA(isA<StateError>()
+              .having((e) => e.message, 'message', contains('phondata'))),
+        );
+        // and a valid folder still works afterwards
+        final again = await EspeakG2P.create(
+          dataPath: env.dataPath,
+          voice: 'fr-fr',
+          libraryPath: env.libraryPath,
+        );
+        expect(again('Bonjour tout le monde.'), 'bɔ̃ʒˈuʁ tulmˈɔ̃d.');
+        again.dispose();
+      } finally {
+        corrupt.deleteSync(recursive: true);
+        empty.deleteSync(recursive: true);
+      }
+    }, skip: skip);
+
+    test('a second isolate cannot use espeak-ng while this one holds it',
+        () async {
+      final g2p = await EspeakG2P.create(
+        dataPath: env!.dataPath,
+        voice: 'fr-fr',
+        libraryPath: env.libraryPath,
+      );
+      try {
+        final args = [env.dataPath, env.libraryPath];
+        final result = await Isolate.run(() => _createInOtherIsolate(args));
+        expect(result, startsWith('state:'));
+        expect(result, contains('another isolate'));
+        expect(g2p('Bonjour tout le monde.'), 'bɔ̃ʒˈuʁ tulmˈɔ̃d.');
+      } finally {
+        g2p.dispose();
+      }
+      // released: the other isolate may now use it
+      final args = [env.dataPath, env.libraryPath];
+      expect(await Isolate.run(() => _createInOtherIsolate(args)),
+          startsWith('ok:'));
+      // ...and so may this one again
+      final again = await EspeakG2P.create(
+        dataPath: env.dataPath,
+        voice: 'fr-fr',
+        libraryPath: env.libraryPath,
+      );
+      again.dispose();
     }, skip: skip);
   });
 }

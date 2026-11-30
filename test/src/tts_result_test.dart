@@ -77,4 +77,19 @@ void main() {
       expect(makeResult().toString(), contains('samples: 5'));
     });
   });
+
+  test('toWavBytes writes NaN and infinite samples as silence', () {
+    final result = TTSResult(
+      audioData: Float64List.fromList(
+          [0.5, double.nan, double.infinity, double.negativeInfinity]),
+      sampleRate: 24000,
+      duration: 1.0,
+    );
+    final bytes = result.toWavBytes();
+    final data = ByteData.sublistView(bytes);
+    expect(data.getInt16(44, Endian.little), 16384);
+    expect(data.getInt16(46, Endian.little), 0);
+    expect(data.getInt16(48, Endian.little), 0);
+    expect(data.getInt16(50, Endian.little), 0);
+  });
 }

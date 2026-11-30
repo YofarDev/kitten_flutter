@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_onnxruntime/flutter_onnxruntime.dart';
 import 'package:logger/logger.dart';
 
@@ -17,10 +18,25 @@ import 'tts_languages.dart';
 import 'tts_result.dart';
 import 'tts_voices.dart';
 
-/// A cached model or voice file could not be loaded (corrupt or truncated).
+/// Cached files could not be loaded (corrupt or truncated). Internal: the
+/// engine deletes [files], downloads them again once, and on a second failure
+/// rethrows [cause] itself.
 class _CorruptCacheException implements Exception {
-  _CorruptCacheException(this.cause);
+  _CorruptCacheException(this.cause, this.stackTrace, this.files);
   final Object cause;
+  final StackTrace stackTrace;
+
+  /// Cache-relative names of the files found unusable.
+  final List<String> files;
+}
+
+/// What [KittenTTS._open] produced, applied to the engine only if it is still
+/// alive.
+class _Opened {
+  _Opened(this.runtime, this.vocab, this.sampleRate);
+  final _LanguageRuntime runtime;
+  final Map<String, int> vocab;
+  final int sampleRate;
 }
 
 /// Everything loaded for one language.
@@ -89,8 +105,16 @@ class KittenTTS {
   /// See [outputWaveform].
   static const String outputDurations = 'durations';
 
+  /// Overrides the espeak-ng shared library (for tests).
+  @visibleForTesting
+  String? debugEspeakLibraryPath;
+
   final Map<String, _LanguageRuntime> _runtimes = {};
   final Map<String, Future<void>> _pending = {};
+
+  /// Bumped by [dispose]; a load that started in an older generation must not
+  /// publish anything.
+  int _generation = 0;
   Map<String, int>? _vocab;
   int _sampleRate = 24000;
   String? _currentLanguage;
@@ -145,22 +169,40 @@ class KittenTTS {
       ModelDownloader.instance.espeakDataPathOverride = espeakDataPath;
     }
     if (!_runtimes.containsKey(lang.code)) {
-      await (_pending[lang.code] ??= _load(
-        lang,
-        onProgress: onProgress,
-        cancelToken: cancelToken,
-        assetDir: assetDir,
-      ).whenComplete(() {
-        // A block body: returning `remove`'s future would make the future
-        // returned by whenComplete wait on itself and never complete.
-        _pending.remove(lang.code);
-      }));
+      var future = _pending[lang.code];
+      if (future == null) {
+        final started = _load(
+          lang,
+          generation: _generation,
+          onProgress: onProgress,
+          cancelToken: cancelToken,
+          assetDir: assetDir,
+        );
+        future = started.whenComplete(() {
+          // A block body: returning `remove`'s future would make the future
+          // returned by whenComplete wait on itself and never complete. Only
+          // remove our own entry: dispose() and a new initialize() may have
+          // replaced it.
+          if (identical(_pending[lang.code], future)) {
+            _pending.remove(lang.code);
+          }
+        });
+        _pending[lang.code] = future;
+      }
+      await future;
     }
     _currentLanguage = lang.code;
   }
 
+  void _checkAlive(int generation) {
+    if (generation != _generation) {
+      throw StateError('KittenTTS was disposed while a language was loading');
+    }
+  }
+
   Future<void> _load(
     TTSLanguage lang, {
+    required int generation,
     DownloadProgressCallback? onProgress,
     CancelToken? cancelToken,
     required String assetDir,
@@ -168,6 +210,7 @@ class KittenTTS {
     final downloader = ModelDownloader.instance;
     // The espeak-ng data bundled with the plugin is copied to the cache once.
     await downloader.ensureEspeakData();
+    _checkAlive(generation);
     if (!await downloader.allFilesExist(lang)) {
       if (await ModelDownloader.assetsExist(lang, assetDir: assetDir)) {
         await downloader.copyBundledAssets(lang, assetDir: assetDir);
@@ -180,58 +223,102 @@ class KittenTTS {
         );
       }
     }
+    _checkAlive(generation);
+    _Opened opened;
     try {
-      _runtimes[lang.code] = await _open(lang);
+      opened = await _open(lang);
     } on _CorruptCacheException catch (e) {
-      _log.w('Cached files of ${lang.code} are unusable (${e.cause}); '
-          're-downloading them');
-      await downloader.deleteLanguage(lang);
+      _checkAlive(generation);
+      _log.w('Cached files ${e.files} of ${lang.code} are unusable '
+          '(${e.cause}); re-downloading them');
+      await downloader.deleteCached(e.files);
       await downloader.downloadLanguage(
         lang,
         onProgress: onProgress,
         cancelToken: cancelToken,
       );
-      _runtimes[lang.code] = await _open(lang);
+      _checkAlive(generation);
+      try {
+        opened = await _open(lang);
+      } on _CorruptCacheException catch (second) {
+        // Still bad after a fresh download: report the real problem.
+        Error.throwWithStackTrace(second.cause, second.stackTrace);
+      }
     }
+    if (generation != _generation) {
+      // dispose() ran while the files were loading: release what was just
+      // built instead of publishing it.
+      opened.runtime.g2p.dispose();
+      await opened.runtime.session.close();
+      _checkAlive(generation);
+    }
+    _vocab ??= opened.vocab;
+    _sampleRate = opened.sampleRate;
+    _runtimes[lang.code] = opened.runtime;
     _log.i('KittenTTS language ${lang.code} ready');
   }
 
-  Future<_LanguageRuntime> _open(TTSLanguage lang) async {
-    final downloader = ModelDownloader.instance;
-    final configFile = File(await downloader.filePath('config.json'));
-    final config =
-        jsonDecode(await configFile.readAsString()) as Map<String, dynamic>;
-    _sampleRate = (config['sample_rate'] as num?)?.toInt() ?? 24000;
-    final vocabFile = File(await downloader.filePath('vocab.json'));
-    _vocab ??= parseVocab(
-      jsonDecode(await vocabFile.readAsString()) as Map<String, dynamic>,
-    );
-
-    final Map<String, NpyArray> voices;
-    final OrtSession session;
+  /// Runs [action] reading [file]; any load or parse error becomes a
+  /// [_CorruptCacheException] naming that file (other errors propagate).
+  Future<T> _readCached<T>(String file, Future<T> Function() action) async {
     try {
-      voices = parseNpz(
+      return await action();
+    } on Exception catch (e, st) {
+      throw _CorruptCacheException(e, st, [file]);
+    } on TypeError catch (e, st) {
+      throw _CorruptCacheException(e, st, [file]);
+    } on RangeError catch (e, st) {
+      throw _CorruptCacheException(e, st, [file]);
+    }
+  }
+
+  Future<_Opened> _open(TTSLanguage lang) async {
+    final downloader = ModelDownloader.instance;
+    final config = await _readCached(
+      'config.json',
+      () async => jsonDecode(
+          await File(await downloader.filePath('config.json'))
+              .readAsString()) as Map<String, dynamic>,
+    );
+    final sampleRate = (config['sample_rate'] as num?)?.toInt() ?? 24000;
+    final Map<String, int> vocab = _vocab ??
+        await _readCached(
+          'vocab.json',
+          () async => parseVocab(
+            jsonDecode(await File(await downloader.filePath('vocab.json'))
+                .readAsString()) as Map<String, dynamic>,
+          ),
+        );
+
+    final voices = await _readCached(lang.voicesFile, () async {
+      final parsed = parseNpz(
         await File(await downloader.filePath(lang.voicesFile)).readAsBytes(),
       );
-      if (voices.isEmpty) {
+      if (parsed.isEmpty) {
         throw StateError('Voice pack ${lang.voicesFile} contains no voices');
       }
-      session = await OnnxRuntime().createSession(
-        await downloader.filePath(lang.modelFile),
-      );
-    } catch (e) {
-      throw _CorruptCacheException(e);
-    }
+      return parsed;
+    });
+    final session = await _readCached(
+      lang.modelFile,
+      () async => OnnxRuntime()
+          .createSession(await downloader.filePath(lang.modelFile)),
+    );
     try {
       final g2p = await EspeakG2P.create(
         dataPath: await downloader.espeakDataPath,
         voice: lang.espeakVoice,
+        libraryPath: debugEspeakLibraryPath,
       );
-      return _LanguageRuntime(
-        language: lang,
-        session: session,
-        voices: voices,
-        g2p: g2p,
+      return _Opened(
+        _LanguageRuntime(
+          language: lang,
+          session: session,
+          voices: voices,
+          g2p: g2p,
+        ),
+        vocab,
+        sampleRate,
       );
     } catch (_) {
       await session.close();
@@ -373,16 +460,18 @@ class KittenTTS {
     Float32List style,
     double speed,
   ) async {
-    final inputs = <String, OrtValue>{
-      inputIds: await OrtValue.fromList(
-        Int64List.fromList(tokens),
-        [1, tokens.length],
-      ),
-      inputStyle: await OrtValue.fromList(style, [1, style.length]),
-      inputSpeed: await OrtValue.fromList(Float32List.fromList([speed]), [1]),
-    };
+    // Created one by one inside the try: if the second or third fails, the
+    // finally still disposes the first.
+    final inputs = <String, OrtValue>{};
     Map<String, OrtValue>? outputs;
     try {
+      inputs[inputIds] = await OrtValue.fromList(
+        Int64List.fromList(tokens),
+        [1, tokens.length],
+      );
+      inputs[inputStyle] = await OrtValue.fromList(style, [1, style.length]);
+      inputs[inputSpeed] =
+          await OrtValue.fromList(Float32List.fromList([speed]), [1]);
       outputs = await session.run(inputs);
       final wavList = await outputs[outputWaveform]!.asFlattenedList();
       final durList = await outputs[outputDurations]!.asFlattenedList();
@@ -441,6 +530,7 @@ class KittenTTS {
   /// After calling this, [initialize] must be called again. Safe to call
   /// multiple times.
   void dispose() {
+    _generation++;
     for (final runtime in _runtimes.values) {
       runtime.g2p.dispose();
       unawaited(runtime.session.close());

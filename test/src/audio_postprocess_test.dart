@@ -134,4 +134,18 @@ void main() {
       expect(joinChunks([], 3600), isEmpty);
     });
   });
+
+  group('non-finite samples', () {
+    test('postprocessChunk maps NaN and infinity to silence', () {
+      final wav = Float32List.fromList(
+          [0.5, double.nan, double.infinity, double.negativeInfinity, 0.25]);
+      final out = postprocessChunk(wav, const [], keepStart: true);
+      expect(out.every((v) => v.isFinite), isTrue);
+      expect(out.toList(), [0.5, 0, 0, 0, 0.25]);
+      final faded = postprocessChunk(
+          Float32List.fromList(List.filled(40, double.nan)), const [1, 2, 1],
+          keepStart: true);
+      expect(faded.every((v) => v == 0), isTrue);
+    });
+  });
 }
