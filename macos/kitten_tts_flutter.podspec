@@ -16,6 +16,12 @@ A new Flutter plugin project.
   s.source           = { :path => '.' }
   s.source_files = 'Classes/**/*'
 
+  # espeak-ng 1.52.0 (GPLv3+), built by scripts/build_espeakng_macos.sh from
+  # third_party/espeak-ng: universal arm64 + x86_64, install name
+  # @rpath/libespeak-ng.dylib. CocoaPods embeds it in the app's Frameworks
+  # folder, where the Dart FFI loader finds it through the app's rpath.
+  s.vendored_libraries = 'Libraries/libespeak-ng.dylib'
+
   # If your plugin requires a privacy manifest, for example if it collects user
   # data, update the PrivacyInfo.xcprivacy file to describe your plugin's
   # privacy impact, and then uncomment this line. For more information,
@@ -24,7 +30,7 @@ A new Flutter plugin project.
 
   s.dependency 'FlutterMacOS'
 
-  s.platform = :osx, '10.11'
+  s.platform = :osx, '10.15'
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
   s.swift_version = '5.0'
 end

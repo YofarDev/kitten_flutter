@@ -1,0 +1,952 @@
+{
+ "name": "Kitten TTS 2 Nano",
+ "version": "2.0",
+ "type": "KITTEN2_TINY",
+ "family": "nano",
+ "sample_rate": 24000,
+ "vocab": "vocab.json",
+ "g2p_dir": "g2p",
+ "default_language": "en",
+ "languages": {
+  "en": {
+   "model": "kitten_tts_2_nano_en",
+   "model_file": "kitten_tts_2_nano_en.onnx",
+   "model_files": {
+    "int8": "kitten_tts_2_nano_en.onnx",
+    "int4": "kitten_tts_2_nano_en_int4.onnx"
+   },
+   "weights_file": "kitten_tts_2_nano_en.safetensors",
+   "voices": "voices_en.npz"
+  },
+  "de": {
+   "model": "kitten_tts_2_nano_de",
+   "model_file": "kitten_tts_2_nano_de.onnx",
+   "model_files": {
+    "int8": "kitten_tts_2_nano_de.onnx",
+    "int4": "kitten_tts_2_nano_de_int4.onnx"
+   },
+   "weights_file": "kitten_tts_2_nano_de.safetensors",
+   "voices": "voices_de.npz"
+  },
+  "es": {
+   "model": "kitten_tts_2_nano_es",
+   "model_file": "kitten_tts_2_nano_es.onnx",
+   "model_files": {
+    "int8": "kitten_tts_2_nano_es.onnx",
+    "int4": "kitten_tts_2_nano_es_int4.onnx"
+   },
+   "weights_file": "kitten_tts_2_nano_es.safetensors",
+   "voices": "voices_es.npz"
+  },
+  "it": {
+   "model": "kitten_tts_2_nano_it",
+   "model_file": "kitten_tts_2_nano_it.onnx",
+   "model_files": {
+    "int8": "kitten_tts_2_nano_it.onnx",
+    "int4": "kitten_tts_2_nano_it_int4.onnx"
+   },
+   "weights_file": "kitten_tts_2_nano_it.safetensors",
+   "voices": "voices_it.npz"
+  },
+  "pt": {
+   "model": "kitten_tts_2_nano_pt",
+   "model_file": "kitten_tts_2_nano_pt.onnx",
+   "model_files": {
+    "int8": "kitten_tts_2_nano_pt.onnx",
+    "int4": "kitten_tts_2_nano_pt_int4.onnx"
+   },
+   "weights_file": "kitten_tts_2_nano_pt.safetensors",
+   "voices": "voices_pt.npz"
+  },
+  "ru": {
+   "model": "kitten_tts_2_nano_ru",
+   "model_file": "kitten_tts_2_nano_ru.onnx",
+   "model_files": {
+    "int8": "kitten_tts_2_nano_ru.onnx",
+    "int4": "kitten_tts_2_nano_ru_int4.onnx"
+   },
+   "weights_file": "kitten_tts_2_nano_ru.safetensors",
+   "voices": "voices_ru.npz"
+  },
+  "hi": {
+   "model": "kitten_tts_2_nano_hi",
+   "model_file": "kitten_tts_2_nano_hi.onnx",
+   "model_files": {
+    "int8": "kitten_tts_2_nano_hi.onnx",
+    "int4": "kitten_tts_2_nano_hi_int4.onnx"
+   },
+   "weights_file": "kitten_tts_2_nano_hi.safetensors",
+   "voices": "voices_hi.npz"
+  },
+  "fr": {
+   "model": "kitten_tts_2_nano_fr",
+   "model_file": "kitten_tts_2_nano_fr.onnx",
+   "model_files": {
+    "int8": "kitten_tts_2_nano_fr.onnx",
+    "int4": "kitten_tts_2_nano_fr_int4.onnx"
+   },
+   "weights_file": "kitten_tts_2_nano_fr.safetensors",
+   "voices": "voices_fr.npz"
+  }
+ },
+ "voices": {
+  "en": [
+   {
+    "key": "eleanor",
+    "name": "Eleanor",
+    "description": "Somber historian (female)"
+   },
+   {
+    "key": "martha",
+    "name": "Martha",
+    "description": "Weathered radio journalist (female)"
+   },
+   {
+    "key": "serena",
+    "name": "Serena",
+    "description": "Gentle yoga instructor (female)"
+   },
+   {
+    "key": "iris",
+    "name": "Iris",
+    "description": "Hushed museum guide (female)"
+   },
+   {
+    "key": "grace",
+    "name": "Grace",
+    "description": "Soothing nurse (female)"
+   },
+   {
+    "key": "edith",
+    "name": "Edith",
+    "description": "Elderly grandmother soft (female)"
+   },
+   {
+    "key": "otis",
+    "name": "Otis",
+    "description": "Rumbling blues musician (male)"
+   },
+   {
+    "key": "vincent",
+    "name": "Vincent",
+    "description": "Hushed museum guide (male)"
+   },
+   {
+    "key": "max",
+    "name": "Max",
+    "description": "Energetic sports announcer (male)"
+   },
+   {
+    "key": "danny",
+    "name": "Danny",
+    "description": "Cheerful podcast host (male)"
+   }
+  ],
+  "de": [
+   {
+    "key": "anna",
+    "name": "Anna",
+    "description": "Female 1"
+   },
+   {
+    "key": "mia",
+    "name": "Mia",
+    "description": "Female 2"
+   },
+   {
+    "key": "lukas",
+    "name": "Lukas",
+    "description": "Male 1"
+   },
+   {
+    "key": "paul",
+    "name": "Paul",
+    "description": "Male 2"
+   }
+  ],
+  "es": [
+   {
+    "key": "sofia",
+    "name": "Sofia",
+    "description": "Female 1"
+   },
+   {
+    "key": "elena",
+    "name": "Elena",
+    "description": "Female 2"
+   },
+   {
+    "key": "pablo",
+    "name": "Pablo",
+    "description": "Male 1"
+   },
+   {
+    "key": "mateo",
+    "name": "Mateo",
+    "description": "Male 2"
+   }
+  ],
+  "it": [
+   {
+    "key": "francesca",
+    "name": "Francesca",
+    "description": "Female 1"
+   },
+   {
+    "key": "alessandro",
+    "name": "Alessandro",
+    "description": "Male 1"
+   },
+   {
+    "key": "giorgio",
+    "name": "Giorgio",
+    "description": "Male 2"
+   },
+   {
+    "key": "davide",
+    "name": "Davide",
+    "description": "Male 3"
+   }
+  ],
+  "pt": [
+   {
+    "key": "juliana",
+    "name": "Juliana",
+    "description": "Female 1"
+   },
+   {
+    "key": "larissa",
+    "name": "Larissa",
+    "description": "Female 2"
+   },
+   {
+    "key": "gustavo",
+    "name": "Gustavo",
+    "description": "Male 1"
+   },
+   {
+    "key": "caio",
+    "name": "Caio",
+    "description": "Male 2"
+   }
+  ],
+  "ru": [
+   {
+    "key": "olga",
+    "name": "Olga",
+    "description": "Female 1"
+   },
+   {
+    "key": "tatiana",
+    "name": "Tatiana",
+    "description": "Female 2"
+   },
+   {
+    "key": "sergei",
+    "name": "Sergei",
+    "description": "Male 1"
+   },
+   {
+    "key": "alexei",
+    "name": "Alexei",
+    "description": "Male 2"
+   }
+  ],
+  "hi": [
+   {
+    "key": "priya",
+    "name": "Priya",
+    "description": "Female 1"
+   },
+   {
+    "key": "ananya",
+    "name": "Ananya",
+    "description": "Female 2"
+   },
+   {
+    "key": "arjun",
+    "name": "Arjun",
+    "description": "Male 1"
+   },
+   {
+    "key": "vikram",
+    "name": "Vikram",
+    "description": "Male 2"
+   }
+  ],
+  "fr": [
+   {
+    "key": "juliette",
+    "name": "Juliette",
+    "description": "Female 1"
+   },
+   {
+    "key": "gabriel",
+    "name": "Gabriel",
+    "description": "Male 1"
+   },
+   {
+    "key": "nicolas",
+    "name": "Nicolas",
+    "description": "Male 2"
+   }
+  ]
+ },
+ "quantization": {
+  "int8": {
+   "weights": "int8, symmetric, per output channel (DequantizeLinear)",
+   "activations": "float32",
+   "method": "post-training quantization + quantization-aware distillation from the fp32 model"
+  },
+  "int4": {
+   "weights": "int4, symmetric, blocks of 128 along the input axis with one fp16 scale per block (DequantizeLinear block_size); ~1% most sensitive weights int8; small float parameters fp16",
+   "activations": "float32",
+   "method": "quantization-aware distillation from the fp32 model",
+   "requires": "onnxruntime>=1.20 (ONNX opset 21)"
+  }
+ },
+ "models": {
+  "kitten_tts_2_nano_en": {
+   "onnx": "kitten_tts_2_nano_en.onnx",
+   "onnx_int4": "kitten_tts_2_nano_en_int4.onnx",
+   "safetensors": "kitten_tts_2_nano_en.safetensors",
+   "languages": [
+    "en"
+   ],
+   "phonemizer": "v1",
+   "source": {
+    "engine": "nano_en",
+    "checkpoint": "kitten_rerun_20261103/nano/s2/last.pth",
+    "step": 144000,
+    "stage1": "kitten_rerun_20261103/nano/s1/best.pth",
+    "pack_key": "nano__kitten_rerun_20261103__nano__s2__last__step144000"
+   },
+   "architecture": {
+    "hidden_dim": 256,
+    "n_layer": 3,
+    "n_token": 178,
+    "n_mels": 80,
+    "style_dim": 128,
+    "max_dur": 50,
+    "dropout": 0.2,
+    "text_encoder_kernel_size": 5,
+    "decoder": {
+     "type": "istftnet_mini_2",
+     "resblock_kernel_sizes": [
+      3,
+      3
+     ],
+     "upsample_rates": [
+      10,
+      6
+     ],
+     "upsample_initial_channel": 192,
+     "resblock_dilation_sizes": [
+      [
+       1,
+       3,
+       5
+      ],
+      [
+       1,
+       3,
+       5
+      ]
+     ],
+     "upsample_kernel_sizes": [
+      20,
+      12
+     ],
+     "gen_istft_n_fft": 20,
+     "gen_istft_hop_size": 5
+    },
+    "albert": {
+     "bos_token_id": 2,
+     "pad_token_id": 0,
+     "eos_token_id": 3,
+     "dropout": 0.1,
+     "vocab_size": 178,
+     "embedding_size": 128,
+     "hidden_size": 768,
+     "num_hidden_layers": 12,
+     "num_hidden_groups": 1,
+     "num_attention_heads": 12,
+     "inner_group_num": 1,
+     "hidden_act": "gelu_new",
+     "intermediate_size": 2048,
+     "hidden_dropout_prob": 0,
+     "attention_probs_dropout_prob": 0,
+     "max_position_embeddings": 512,
+     "type_vocab_size": 2,
+     "initializer_range": 0.02,
+     "layer_norm_eps": 1e-12,
+     "classifier_dropout_prob": 0.1,
+     "position_embedding_type": "absolute",
+     "model_type": "albert"
+    }
+   }
+  },
+  "kitten_tts_2_nano_de": {
+   "onnx": "kitten_tts_2_nano_de.onnx",
+   "onnx_int4": "kitten_tts_2_nano_de_int4.onnx",
+   "safetensors": "kitten_tts_2_nano_de.safetensors",
+   "languages": [
+    "de"
+   ],
+   "phonemizer": "v1",
+   "source": {
+    "engine": "nano_de",
+    "checkpoint": "kitten_nano_v2lang/hot/de/s2/last.pth",
+    "step": 20000,
+    "stage1": "kitten_nano_v2lang/hot/de/s1/last.pth",
+    "pack_key": "nano__kitten_nano_v2lang__hot__de__s2__last__step20000"
+   },
+   "architecture": {
+    "hidden_dim": 256,
+    "n_layer": 3,
+    "n_token": 178,
+    "n_mels": 80,
+    "style_dim": 128,
+    "max_dur": 50,
+    "dropout": 0.2,
+    "text_encoder_kernel_size": 5,
+    "decoder": {
+     "type": "istftnet_mini_2",
+     "resblock_kernel_sizes": [
+      3,
+      3
+     ],
+     "upsample_rates": [
+      10,
+      6
+     ],
+     "upsample_initial_channel": 192,
+     "resblock_dilation_sizes": [
+      [
+       1,
+       3,
+       5
+      ],
+      [
+       1,
+       3,
+       5
+      ]
+     ],
+     "upsample_kernel_sizes": [
+      20,
+      12
+     ],
+     "gen_istft_n_fft": 20,
+     "gen_istft_hop_size": 5
+    },
+    "albert": {
+     "bos_token_id": 2,
+     "pad_token_id": 0,
+     "eos_token_id": 3,
+     "dropout": 0.1,
+     "vocab_size": 178,
+     "embedding_size": 128,
+     "hidden_size": 768,
+     "num_hidden_layers": 12,
+     "num_hidden_groups": 1,
+     "num_attention_heads": 12,
+     "inner_group_num": 1,
+     "hidden_act": "gelu_new",
+     "intermediate_size": 2048,
+     "hidden_dropout_prob": 0,
+     "attention_probs_dropout_prob": 0,
+     "max_position_embeddings": 512,
+     "type_vocab_size": 2,
+     "initializer_range": 0.02,
+     "layer_norm_eps": 1e-12,
+     "classifier_dropout_prob": 0.1,
+     "position_embedding_type": "absolute",
+     "model_type": "albert"
+    }
+   }
+  },
+  "kitten_tts_2_nano_es": {
+   "onnx": "kitten_tts_2_nano_es.onnx",
+   "onnx_int4": "kitten_tts_2_nano_es_int4.onnx",
+   "safetensors": "kitten_tts_2_nano_es.safetensors",
+   "languages": [
+    "es"
+   ],
+   "phonemizer": "v1",
+   "source": {
+    "engine": "nano_es",
+    "checkpoint": "kitten_nano_v2lang/hot/es/s2/last.pth",
+    "step": 20000,
+    "stage1": "kitten_nano_v2lang/hot/es/s1/last.pth",
+    "pack_key": "nano__kitten_nano_v2lang__hot__es__s2__last__step20000"
+   },
+   "architecture": {
+    "hidden_dim": 256,
+    "n_layer": 3,
+    "n_token": 178,
+    "n_mels": 80,
+    "style_dim": 128,
+    "max_dur": 50,
+    "dropout": 0.2,
+    "text_encoder_kernel_size": 5,
+    "decoder": {
+     "type": "istftnet_mini_2",
+     "resblock_kernel_sizes": [
+      3,
+      3
+     ],
+     "upsample_rates": [
+      10,
+      6
+     ],
+     "upsample_initial_channel": 192,
+     "resblock_dilation_sizes": [
+      [
+       1,
+       3,
+       5
+      ],
+      [
+       1,
+       3,
+       5
+      ]
+     ],
+     "upsample_kernel_sizes": [
+      20,
+      12
+     ],
+     "gen_istft_n_fft": 20,
+     "gen_istft_hop_size": 5
+    },
+    "albert": {
+     "bos_token_id": 2,
+     "pad_token_id": 0,
+     "eos_token_id": 3,
+     "dropout": 0.1,
+     "vocab_size": 178,
+     "embedding_size": 128,
+     "hidden_size": 768,
+     "num_hidden_layers": 12,
+     "num_hidden_groups": 1,
+     "num_attention_heads": 12,
+     "inner_group_num": 1,
+     "hidden_act": "gelu_new",
+     "intermediate_size": 2048,
+     "hidden_dropout_prob": 0,
+     "attention_probs_dropout_prob": 0,
+     "max_position_embeddings": 512,
+     "type_vocab_size": 2,
+     "initializer_range": 0.02,
+     "layer_norm_eps": 1e-12,
+     "classifier_dropout_prob": 0.1,
+     "position_embedding_type": "absolute",
+     "model_type": "albert"
+    }
+   }
+  },
+  "kitten_tts_2_nano_it": {
+   "onnx": "kitten_tts_2_nano_it.onnx",
+   "onnx_int4": "kitten_tts_2_nano_it_int4.onnx",
+   "safetensors": "kitten_tts_2_nano_it.safetensors",
+   "languages": [
+    "it"
+   ],
+   "phonemizer": "v1",
+   "source": {
+    "engine": "nano_it",
+    "checkpoint": "kitten_nano_v2lang/hot/it/s2/last.pth",
+    "step": 20000,
+    "stage1": "kitten_nano_v2lang/hot/it/s1/last.pth",
+    "pack_key": "nano__kitten_nano_v2lang__hot__it__s2__last__step20000"
+   },
+   "architecture": {
+    "hidden_dim": 256,
+    "n_layer": 3,
+    "n_token": 178,
+    "n_mels": 80,
+    "style_dim": 128,
+    "max_dur": 50,
+    "dropout": 0.2,
+    "text_encoder_kernel_size": 5,
+    "decoder": {
+     "type": "istftnet_mini_2",
+     "resblock_kernel_sizes": [
+      3,
+      3
+     ],
+     "upsample_rates": [
+      10,
+      6
+     ],
+     "upsample_initial_channel": 192,
+     "resblock_dilation_sizes": [
+      [
+       1,
+       3,
+       5
+      ],
+      [
+       1,
+       3,
+       5
+      ]
+     ],
+     "upsample_kernel_sizes": [
+      20,
+      12
+     ],
+     "gen_istft_n_fft": 20,
+     "gen_istft_hop_size": 5
+    },
+    "albert": {
+     "bos_token_id": 2,
+     "pad_token_id": 0,
+     "eos_token_id": 3,
+     "dropout": 0.1,
+     "vocab_size": 178,
+     "embedding_size": 128,
+     "hidden_size": 768,
+     "num_hidden_layers": 12,
+     "num_hidden_groups": 1,
+     "num_attention_heads": 12,
+     "inner_group_num": 1,
+     "hidden_act": "gelu_new",
+     "intermediate_size": 2048,
+     "hidden_dropout_prob": 0,
+     "attention_probs_dropout_prob": 0,
+     "max_position_embeddings": 512,
+     "type_vocab_size": 2,
+     "initializer_range": 0.02,
+     "layer_norm_eps": 1e-12,
+     "classifier_dropout_prob": 0.1,
+     "position_embedding_type": "absolute",
+     "model_type": "albert"
+    }
+   }
+  },
+  "kitten_tts_2_nano_pt": {
+   "onnx": "kitten_tts_2_nano_pt.onnx",
+   "onnx_int4": "kitten_tts_2_nano_pt_int4.onnx",
+   "safetensors": "kitten_tts_2_nano_pt.safetensors",
+   "languages": [
+    "pt"
+   ],
+   "phonemizer": "v1",
+   "source": {
+    "engine": "nano_pt",
+    "checkpoint": "kitten_nano_v2lang/hot/pt/s2/last.pth",
+    "step": 20000,
+    "stage1": "kitten_nano_v2lang/hot/pt/s1/last.pth",
+    "pack_key": "nano__kitten_nano_v2lang__hot__pt__s2__last__step20000"
+   },
+   "architecture": {
+    "hidden_dim": 256,
+    "n_layer": 3,
+    "n_token": 178,
+    "n_mels": 80,
+    "style_dim": 128,
+    "max_dur": 50,
+    "dropout": 0.2,
+    "text_encoder_kernel_size": 5,
+    "decoder": {
+     "type": "istftnet_mini_2",
+     "resblock_kernel_sizes": [
+      3,
+      3
+     ],
+     "upsample_rates": [
+      10,
+      6
+     ],
+     "upsample_initial_channel": 192,
+     "resblock_dilation_sizes": [
+      [
+       1,
+       3,
+       5
+      ],
+      [
+       1,
+       3,
+       5
+      ]
+     ],
+     "upsample_kernel_sizes": [
+      20,
+      12
+     ],
+     "gen_istft_n_fft": 20,
+     "gen_istft_hop_size": 5
+    },
+    "albert": {
+     "bos_token_id": 2,
+     "pad_token_id": 0,
+     "eos_token_id": 3,
+     "dropout": 0.1,
+     "vocab_size": 178,
+     "embedding_size": 128,
+     "hidden_size": 768,
+     "num_hidden_layers": 12,
+     "num_hidden_groups": 1,
+     "num_attention_heads": 12,
+     "inner_group_num": 1,
+     "hidden_act": "gelu_new",
+     "intermediate_size": 2048,
+     "hidden_dropout_prob": 0,
+     "attention_probs_dropout_prob": 0,
+     "max_position_embeddings": 512,
+     "type_vocab_size": 2,
+     "initializer_range": 0.02,
+     "layer_norm_eps": 1e-12,
+     "classifier_dropout_prob": 0.1,
+     "position_embedding_type": "absolute",
+     "model_type": "albert"
+    }
+   }
+  },
+  "kitten_tts_2_nano_ru": {
+   "onnx": "kitten_tts_2_nano_ru.onnx",
+   "onnx_int4": "kitten_tts_2_nano_ru_int4.onnx",
+   "safetensors": "kitten_tts_2_nano_ru.safetensors",
+   "languages": [
+    "ru"
+   ],
+   "phonemizer": "v1",
+   "source": {
+    "engine": "nano_ru",
+    "checkpoint": "kitten_nano_v2lang/hot/ru/s2/last.pth",
+    "step": 20000,
+    "stage1": "kitten_nano_v2lang/hot/ru/s1/last.pth",
+    "pack_key": "nano__kitten_nano_v2lang__hot__ru__s2__last__step20000"
+   },
+   "architecture": {
+    "hidden_dim": 256,
+    "n_layer": 3,
+    "n_token": 178,
+    "n_mels": 80,
+    "style_dim": 128,
+    "max_dur": 50,
+    "dropout": 0.2,
+    "text_encoder_kernel_size": 5,
+    "decoder": {
+     "type": "istftnet_mini_2",
+     "resblock_kernel_sizes": [
+      3,
+      3
+     ],
+     "upsample_rates": [
+      10,
+      6
+     ],
+     "upsample_initial_channel": 192,
+     "resblock_dilation_sizes": [
+      [
+       1,
+       3,
+       5
+      ],
+      [
+       1,
+       3,
+       5
+      ]
+     ],
+     "upsample_kernel_sizes": [
+      20,
+      12
+     ],
+     "gen_istft_n_fft": 20,
+     "gen_istft_hop_size": 5
+    },
+    "albert": {
+     "bos_token_id": 2,
+     "pad_token_id": 0,
+     "eos_token_id": 3,
+     "dropout": 0.1,
+     "vocab_size": 178,
+     "embedding_size": 128,
+     "hidden_size": 768,
+     "num_hidden_layers": 12,
+     "num_hidden_groups": 1,
+     "num_attention_heads": 12,
+     "inner_group_num": 1,
+     "hidden_act": "gelu_new",
+     "intermediate_size": 2048,
+     "hidden_dropout_prob": 0,
+     "attention_probs_dropout_prob": 0,
+     "max_position_embeddings": 512,
+     "type_vocab_size": 2,
+     "initializer_range": 0.02,
+     "layer_norm_eps": 1e-12,
+     "classifier_dropout_prob": 0.1,
+     "position_embedding_type": "absolute",
+     "model_type": "albert"
+    }
+   }
+  },
+  "kitten_tts_2_nano_hi": {
+   "onnx": "kitten_tts_2_nano_hi.onnx",
+   "onnx_int4": "kitten_tts_2_nano_hi_int4.onnx",
+   "safetensors": "kitten_tts_2_nano_hi.safetensors",
+   "languages": [
+    "hi"
+   ],
+   "phonemizer": "v1",
+   "source": {
+    "engine": "nano_hi",
+    "checkpoint": "kitten_nano_hi_sty2b/s2/last.pth",
+    "step": 40000,
+    "stage1": "kitten_nano_hi_sty2b/s1/last.pth",
+    "pack_key": "nano__kitten_nano_hi_sty2b__s2__last__step40000"
+   },
+   "architecture": {
+    "hidden_dim": 256,
+    "n_layer": 3,
+    "n_token": 178,
+    "n_mels": 80,
+    "style_dim": 128,
+    "max_dur": 50,
+    "dropout": 0.2,
+    "text_encoder_kernel_size": 5,
+    "decoder": {
+     "type": "istftnet_mini_2",
+     "resblock_kernel_sizes": [
+      3,
+      3
+     ],
+     "upsample_rates": [
+      10,
+      6
+     ],
+     "upsample_initial_channel": 192,
+     "resblock_dilation_sizes": [
+      [
+       1,
+       3,
+       5
+      ],
+      [
+       1,
+       3,
+       5
+      ]
+     ],
+     "upsample_kernel_sizes": [
+      20,
+      12
+     ],
+     "gen_istft_n_fft": 20,
+     "gen_istft_hop_size": 5
+    },
+    "albert": {
+     "bos_token_id": 2,
+     "pad_token_id": 0,
+     "eos_token_id": 3,
+     "dropout": 0.1,
+     "vocab_size": 178,
+     "embedding_size": 128,
+     "hidden_size": 768,
+     "num_hidden_layers": 12,
+     "num_hidden_groups": 1,
+     "num_attention_heads": 12,
+     "inner_group_num": 1,
+     "hidden_act": "gelu_new",
+     "intermediate_size": 2048,
+     "hidden_dropout_prob": 0,
+     "attention_probs_dropout_prob": 0,
+     "max_position_embeddings": 512,
+     "type_vocab_size": 2,
+     "initializer_range": 0.02,
+     "layer_norm_eps": 1e-12,
+     "classifier_dropout_prob": 0.1,
+     "position_embedding_type": "absolute",
+     "model_type": "albert"
+    }
+   }
+  },
+  "kitten_tts_2_nano_fr": {
+   "onnx": "kitten_tts_2_nano_fr.onnx",
+   "onnx_int4": "kitten_tts_2_nano_fr_int4.onnx",
+   "safetensors": "kitten_tts_2_nano_fr.safetensors",
+   "languages": [
+    "fr"
+   ],
+   "phonemizer": "v1",
+   "source": {
+    "engine": "nano_fr",
+    "checkpoint": "kitten_nano_v2lang/fr/s2/last.pth",
+    "step": 20000,
+    "stage1": "kitten_nano_v2lang/fr/s1/last.pth",
+    "pack_key": "nano__kitten_nano_v2lang__fr__s2__last__step20000"
+   },
+   "architecture": {
+    "hidden_dim": 256,
+    "n_layer": 3,
+    "n_token": 178,
+    "n_mels": 80,
+    "style_dim": 128,
+    "max_dur": 50,
+    "dropout": 0.2,
+    "text_encoder_kernel_size": 5,
+    "decoder": {
+     "type": "istftnet_mini_2",
+     "resblock_kernel_sizes": [
+      3,
+      3
+     ],
+     "upsample_rates": [
+      10,
+      6
+     ],
+     "upsample_initial_channel": 192,
+     "resblock_dilation_sizes": [
+      [
+       1,
+       3,
+       5
+      ],
+      [
+       1,
+       3,
+       5
+      ]
+     ],
+     "upsample_kernel_sizes": [
+      20,
+      12
+     ],
+     "gen_istft_n_fft": 20,
+     "gen_istft_hop_size": 5
+    },
+    "albert": {
+     "bos_token_id": 2,
+     "pad_token_id": 0,
+     "eos_token_id": 3,
+     "dropout": 0.1,
+     "vocab_size": 178,
+     "embedding_size": 128,
+     "hidden_size": 768,
+     "num_hidden_layers": 12,
+     "num_hidden_groups": 1,
+     "num_attention_heads": 12,
+     "inner_group_num": 1,
+     "hidden_act": "gelu_new",
+     "intermediate_size": 2048,
+     "hidden_dropout_prob": 0,
+     "attention_probs_dropout_prob": 0,
+     "max_position_embeddings": 512,
+     "type_vocab_size": 2,
+     "initializer_range": 0.02,
+     "layer_norm_eps": 1e-12,
+     "classifier_dropout_prob": 0.1,
+     "position_embedding_type": "absolute",
+     "model_type": "albert"
+    }
+   }
+  }
+ },
+ "phonemizer": "v1",
+ "default_weights": "int8"
+}
