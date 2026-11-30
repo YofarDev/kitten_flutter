@@ -1,3 +1,31 @@
+## 0.2.0
+
+All KittenTTS 2 models and every synthesis option. Breaking changes (nothing was published before 0.2.0):
+
+### Breaking changes
+
+- `KittenTTS` takes a `TTSModel` (size and precision): `KittenTTS({model, runtime, phonemizers})`; one model per engine
+- `TTSLanguage.modelFile` / `voicesFile` moved to `TTSModel.modelFile(language)` / `voicesFile(language)`
+- `TTSVoice`: the per-voice constants are gone; voices come from a catalog generated from the pinned repositories (`TTSModel.voices(language)`, `TTSVoice.find(model, query, {language})`); a voice now has a `gender` and a model `size`
+- `KittenTTS.phonemize` is async (`Future<List<String>>`), because custom phonemizers can be asynchronous
+- `preDownloadModels`, `modelsReady` take `model:` and `languages:` (a list) instead of a single `language:`
+- `TTSConfig` gained fields; defaults are unchanged
+- Cache layout: `kitten_tts/kitten-tts-2-<size>_<sha8>/` per size (int8 and int4 share a folder); the 0.1.0 folders `kitten_models_v1_*` are deleted on first use
+
+### Added
+
+- Model sizes **pico**, **nano**, **mini** at **int8** and **int4** (`TTSModel`, `TTSModelSize`, `TTSPrecision`); mini is one multilingual ONNX shared by all languages (phonemizer v2: extra FOLD, Hindi `ɽ` rules)
+- 16 languages: da, fi, ja, ko, nl, sv, sw, tr added (espeak-ng data for 7 more languages bundled, about 1.9 MB in total; Japanese through custom phonemizer or phonemes)
+- `TTSModel.downloadBytes`, `languages`, `voices`, `defaultVoice`, `supportsText`, `filesFor`
+- `voiceMix` on `synthesize`, `synthesizeFromPhonemes`, `synthesizeStream`
+- `synthesizeStream` (chunk by chunk)
+- `TTSConfig`: `fadeDuration`, `trimSilence`, `maxPhonemesPerChunk`
+- `TTSRuntimeOptions`: ONNX Runtime thread counts and execution providers (`OrtProvider` is re-exported)
+- `TTSPhonemizer` hook per language
+- `KittenTTS.deleteModel` and `cachedBytes`
+- Example app rebuilt: model/precision pickers, voices and mix, all options, streaming, phoneme panel, download-all, delete cache, stats
+- Integration tests: macOS matrix (every size and precision, mini in all languages) and a mobile subset (pico int4 fr, mini int8 ko, nano int8 fr) on iOS and Android
+
 ## 0.1.0
 
 Initial release.
