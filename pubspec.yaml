@@ -1,0 +1,41 @@
+name: kitten_tts_flutter
+description: On-device text-to-speech for Flutter powered by KittenTTS 2 nano. Runs fully offline with 9 languages and per-language voices.
+version: 0.1.0
+homepage: https://github.com/KittenML/KittenTTS
+repository: https://github.com/YofarDev/kitten_tts_flutter
+issue_tracker: https://github.com/YofarDev/kitten_tts_flutter/issues
+
+environment:
+  sdk: ^3.5.0
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  plugin_platform_interface: ^2.1.0
+  flutter_onnxruntime: ^1.6.0
+  audioplayers: ^6.7.1
+  logger: ^2.0.2
+  dio: ^5.9.2
+  path_provider: ^2.1.5
+  archive: ^4.0.7
+  ffi: ^2.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+# The following section is specific to Flutter plugins.
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: fr.yofardev.kitten_tts_flutter
+        pluginClass: KittenTtsFlutterPlugin
+      ios:
+        pluginClass: KittenTtsFlutterPlugin
+      macos:
+        pluginClass: KittenTtsFlutterPlugin
+      linux:
+        pluginClass: KittenTtsFlutterPlugin
