@@ -20,6 +20,7 @@ dependencies:
   path_provider: ^2.1.5
   archive: ^4.0.7
   ffi: ^2.1.0
+  crypto: ^3.0.8
 
 dev_dependencies:
   flutter_test:
@@ -39,3 +40,8 @@ flutter:
         pluginClass: KittenTtsFlutterPlugin
       linux:
         pluginClass: KittenTtsFlutterPlugin
+  assets:
+    - assets/espeak-ng-data/
+    - assets/espeak-ng-data/lang/gmw/
+    - assets/espeak-ng-data/lang/inc/
+    - assets/espeak-ng-data/lang/roa/

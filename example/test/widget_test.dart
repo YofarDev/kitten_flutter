@@ -1,27 +1,30 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+// ignore_for_file: deprecated_member_use
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:kitten_tts_flutter_example/main.dart';
 
 void main() {
-  testWidgets('Verify Platform version', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
+  testWidgets('shows French defaults and swaps samples per language', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const MyApp());
 
-    // Verify that platform version is retrieved.
-    expect(
-      find.byWidgetPredicate(
-        (Widget widget) =>
-            widget is Text && widget.data!.startsWith('Running on:'),
-      ),
-      findsOneWidget,
+    // French is selected by default, with its three voices.
+    final french = tester.widget<ChoiceChip>(
+      find.widgetWithText(ChoiceChip, 'Français'),
     );
+    expect(french.selected, isTrue);
+    for (final voice in ['Juliette', 'Gabriel', 'Nicolas']) {
+      expect(find.widgetWithText(ChoiceChip, voice), findsOneWidget);
+    }
+    expect(find.textContaining('Bonjour, comment allez-vous'), findsOneWidget);
+    expect(find.text('Synthesize'), findsOneWidget);
+
+    // Switching language swaps the sample text and the voice chips.
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Deutsch'));
+    await tester.pump();
+    expect(find.textContaining('Hallo, dies ist ein Test'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, 'Anna'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, 'Juliette'), findsNothing);
   });
 }

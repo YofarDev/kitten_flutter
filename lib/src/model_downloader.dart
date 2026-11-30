@@ -3,6 +3,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart' show AssetManifest, rootBundle;
@@ -34,8 +35,14 @@ typedef DownloadProgressCallback = void Function(
 ///   config.json, vocab.json            (shared)
 ///   kitten_tts_2_nano_<lang>.onnx      (int8, ~17 MB per language)
 ///   voices_<lang>.npz                  (voice pack)
-///   espeak-ng-data/                    (phoneme data, shared, ~25 MB extracted)
+///   espeak-ng-data/                    (phoneme data, copied from the plugin
+///                                       assets, ~1.3 MB; Russian adds ~8.5 MB)
 /// ```
+///
+/// The espeak-ng 1.52.0 data of the seven non-Russian languages ships with the
+/// plugin as Flutter assets and is copied once to the cache (see
+/// [ensureEspeakData]). Russian's 8.5 MB dictionary is downloaded on demand
+/// from a pinned, checksum-verified wheel (see [downloadEspeakExtras]).
 ///
 /// Example:
 /// ```dart
@@ -54,13 +61,42 @@ class ModelDownloader {
   static const String huggingFaceBase =
       'https://huggingface.co/KittenML/kitten-tts-2-nano/resolve/main';
 
-  /// Default location of the espeak-ng 1.52 data folder (tarball, bzip2).
-  ///
-  /// It is the archive published in the sherpa-onnx `tts-models` release
-  /// (~6.9 MB). Override per instance with [espeakDataUrl], or skip the
-  /// download altogether with [espeakDataPathOverride].
-  static const String defaultEspeakDataUrl =
-      'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/espeak-ng-data.tar.bz2';
+  /// Pinned wheel of the Python `espeakng-loader` 0.2.4 package (a zip). Every
+  /// platform wheel holds the same espeak-ng 1.52.0 data; Russian's dictionary
+  /// is extracted from it. Override per instance with [espeakWheelUrl].
+  static const String defaultEspeakWheelUrl =
+      'https://files.pythonhosted.org/packages/a8/26/'
+      '258c0cd43b9bc1043301c5f61767d6a6c3b679df82790c9cb43a3277b865/'
+      'espeakng_loader-0.2.4-py3-none-macosx_11_0_arm64.whl';
+
+  /// SHA-256 of the file at [defaultEspeakWheelUrl] (from PyPI's JSON API).
+  static const String defaultEspeakWheelSha256 =
+      'd27cdca31112226e7299d8562e889d3e38a1e48055c9ee381b45d669072ee59f';
+
+  /// Folder of the espeak-ng data inside the wheel.
+  static const String wheelDataPrefix = 'espeakng_loader/espeak-ng-data/';
+
+  /// Version of the data copied from the plugin assets. Bump it whenever the
+  /// bundled folder changes, so caches are refreshed.
+  static const String bundledEspeakDataVersion = '1.52.0-1';
+
+  /// Marker file (inside the cached data folder) holding the version of the
+  /// copied bundled data.
+  static const String espeakDataMarker = '.bundled_version';
+
+  /// Asset folder of the plugin's bundled espeak-ng data.
+  static const String bundledEspeakAssetDir = 'assets/espeak-ng-data';
+
+  /// Package name used in asset keys when the plugin is used from an app.
+  static const String _packagePrefix = 'packages/kitten_tts_flutter/';
+
+  /// Files (relative to the espeak-ng data folder) a language needs that are
+  /// not bundled; they come from the wheel.
+  static List<String> espeakExtraFiles(TTSLanguage language) =>
+      switch (language.code) {
+        'ru' => const ['ru_dict', 'lang/zle/ru'],
+        _ => const [],
+      };
 
   /// Name of the cache folder. Versioned so a model bump never reuses stale files.
   static const String modelDirName = 'kitten_models_v1';
@@ -75,11 +111,14 @@ class ModelDownloader {
   static const Duration _sendTimeout = Duration(seconds: 15);
   static const Duration _receiveTimeout = Duration(minutes: 5);
 
-  /// URL the espeak-ng data tarball is downloaded from.
-  String espeakDataUrl = defaultEspeakDataUrl;
+  /// URL of the wheel the extra espeak-ng data (Russian) is downloaded from.
+  String espeakWheelUrl = defaultEspeakWheelUrl;
 
-  /// When set, this already-extracted espeak-ng data folder is used and
-  /// nothing is downloaded for it. It must contain `phontab`.
+  /// Expected SHA-256 (lowercase hex) of the wheel at [espeakWheelUrl].
+  String espeakWheelSha256 = defaultEspeakWheelSha256;
+
+  /// When set, this already-extracted, complete espeak-ng data folder is used
+  /// and nothing is copied or downloaded for it. It must contain `phontab`.
   String? espeakDataPathOverride;
 
   /// Overrides the cache location (for tests).
@@ -127,9 +166,20 @@ class ModelDownloader {
     return File('$path/phontab').existsSync();
   }
 
-  /// Returns `true` when everything needed for [language] is cached.
+  /// Returns `true` when the espeak-ng data needed by [language] is ready: the
+  /// core data plus, for Russian, its downloaded dictionary.
+  Future<bool> espeakDataReady(TTSLanguage language) async {
+    if (!await espeakDataExists()) return false;
+    if (espeakDataPathOverride != null) return true;
+    final path = await espeakDataPath;
+    return espeakExtraFiles(language)
+        .every((f) => File('$path/$f').existsSync());
+  }
+
+  /// Returns `true` when everything needed for [language] is cached. The
+  /// bundled espeak-ng data counts once [ensureEspeakData] has copied it.
   Future<bool> allFilesExist(TTSLanguage language) async =>
-      await languageFilesExist(language) && await espeakDataExists();
+      await languageFilesExist(language) && await espeakDataReady(language);
 
   /// Returns `true` when the bundled Flutter assets contain the model of
   /// [language] under [assetDir] (checked through the asset manifest).
@@ -147,8 +197,7 @@ class ModelDownloader {
     }
   }
 
-  /// Copies the bundled assets of [language] (and the espeak-ng data, when
-  /// bundled under `<assetDir>/espeak-ng-data/`) into the cache. Existing
+  /// Copies the bundled model assets of [language] into the cache. Existing
   /// files are kept.
   Future<void> copyBundledAssets(
     TTSLanguage language, {
@@ -157,11 +206,8 @@ class ModelDownloader {
     final dir = await _modelDir;
     final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
     final available = manifest.listAssets();
-    final dataPrefix = '$assetDir/$espeakDataDirName/';
     final wanted = <String, String>{
       for (final f in languageFiles(language)) '$assetDir/$f': f,
-      for (final a in available.where((a) => a.startsWith(dataPrefix)))
-        a: '$espeakDataDirName/${a.substring(dataPrefix.length)}',
     };
     for (final entry in wanted.entries) {
       final dest = File('${dir.path}/${entry.value}');
@@ -212,11 +258,13 @@ class ModelDownloader {
   }
 
   /// Downloads every missing file needed by [language]: `config.json`,
-  /// `vocab.json`, the ONNX model, the voice pack and (unless present or
-  /// overridden) the espeak-ng data, which is extracted after download.
+  /// `vocab.json`, the ONNX model, the voice pack and, for Russian and unless
+  /// present or overridden, the extra espeak-ng data (see
+  /// [downloadEspeakExtras]).
   ///
-  /// Files already in the cache are skipped. [onProgress] reports per-file and
-  /// overall progress; [cancelToken] cancels the download.
+  /// The bundled espeak-ng data is not handled here: call [ensureEspeakData]
+  /// first. Files already in the cache are skipped. [onProgress] reports
+  /// per-file and overall progress; [cancelToken] cancels the download.
   Future<void> downloadLanguage(
     TTSLanguage language, {
     DownloadProgressCallback? onProgress,
@@ -225,8 +273,9 @@ class ModelDownloader {
     final dir = await _modelDir;
     final dio = _newDio();
     final files = languageFiles(language);
-    final needsEspeak = !await espeakDataExists();
-    final total = files.length + 1; // +1: the espeak-ng data
+    final needsExtras = espeakExtraFiles(language).isNotEmpty &&
+        !await espeakDataReady(language);
+    final total = files.length + (needsExtras ? 1 : 0);
     var completed = 0;
 
     for (final relative in files) {
@@ -246,94 +295,152 @@ class ModelDownloader {
       onProgress?.call(completed, total, relative, 1.0);
     }
 
-    if (needsEspeak) {
-      await downloadEspeakData(
+    if (needsExtras) {
+      await downloadEspeakExtras(
+        language,
         dio: dio,
         cancelToken: cancelToken,
         onFileProgress: (p) =>
             onProgress?.call(completed, total, espeakDataDirName, p),
       );
+      completed++;
+      onProgress?.call(completed, total, espeakDataDirName, 1.0);
     }
-    completed++;
-    onProgress?.call(completed, total, espeakDataDirName, 1.0);
   }
 
-  /// Downloads [espeakDataUrl] and extracts it into the cache.
-  Future<void> downloadEspeakData({
+  /// Makes the espeak-ng data usable: copies the data bundled with the plugin
+  /// (Flutter assets) into the cache folder, once per
+  /// [bundledEspeakDataVersion]. Does nothing when [espeakDataPathOverride] is
+  /// set, when the cached copy is up to date, or when the plugin assets are
+  /// not available.
+  ///
+  /// Returns `true` when a usable data folder exists afterwards.
+  Future<bool> ensureEspeakData() async {
+    if (espeakDataPathOverride != null) return espeakDataExists();
+    final dir = await _modelDir;
+    final target = Directory('${dir.path}/$espeakDataDirName');
+    final marker = File('${target.path}/$espeakDataMarker');
+    if (marker.existsSync() &&
+        marker.readAsStringSync().trim() == bundledEspeakDataVersion &&
+        File('${target.path}/phontab').existsSync()) {
+      return true;
+    }
+    final AssetManifest manifest;
+    try {
+      manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+    } catch (_) {
+      return espeakDataExists();
+    }
+    final available = manifest.listAssets();
+    String? prefix;
+    for (final p in ['', _packagePrefix]) {
+      if (available.contains('$p$bundledEspeakAssetDir/phontab')) {
+        prefix = '$p$bundledEspeakAssetDir/';
+        break;
+      }
+    }
+    if (prefix == null) return espeakDataExists();
+
+    final partial = Directory('${dir.path}/$espeakDataDirName.partial');
+    try {
+      if (partial.existsSync()) partial.deleteSync(recursive: true);
+      partial.createSync(recursive: true);
+      for (final asset in available.where((a) => a.startsWith(prefix!))) {
+        final dest = File('${partial.path}/${asset.substring(prefix.length)}');
+        dest.parent.createSync(recursive: true);
+        final data = await rootBundle.load(asset);
+        await dest.writeAsBytes(
+            data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+      }
+      File('${partial.path}/$espeakDataMarker')
+          .writeAsStringSync(bundledEspeakDataVersion);
+      if (target.existsSync()) target.deleteSync(recursive: true);
+      await partial.rename(target.path);
+    } finally {
+      if (partial.existsSync()) partial.deleteSync(recursive: true);
+    }
+    return true;
+  }
+
+  /// Downloads the wheel at [espeakWheelUrl], verifies it against
+  /// [espeakWheelSha256] and extracts the data files [language] needs but the
+  /// plugin does not bundle (see [espeakExtraFiles]) into the cached
+  /// espeak-ng data folder.
+  ///
+  /// Throws a [FormatException] when the checksum does not match or when the
+  /// wheel lacks an expected file. A no-op for languages without extras.
+  Future<void> downloadEspeakExtras(
+    TTSLanguage language, {
     Dio? dio,
     CancelToken? cancelToken,
     void Function(double progress)? onFileProgress,
   }) async {
+    final wanted = espeakExtraFiles(language);
+    if (wanted.isEmpty) return;
     final dir = await _modelDir;
     final client = dio ?? _newDio();
-    final tarball = File('${dir.path}/$espeakDataDirName.tar.bz2');
-    await _downloadFile(
-      client,
-      espeakDataUrl,
-      tarball,
-      cancelToken,
-      (p) => onFileProgress?.call(p),
-    );
-    final partial = '${dir.path}/$espeakDataDirName.partial';
-    final target = '${dir.path}/$espeakDataDirName';
+    final wheel = File('${dir.path}/espeak-ng-data.wheel');
     try {
-      if (Directory(partial).existsSync()) {
-        Directory(partial).deleteSync(recursive: true);
-      }
-      final tarPath = tarball.path;
+      await _downloadFile(
+        client,
+        espeakWheelUrl,
+        wheel,
+        cancelToken,
+        (p) => onFileProgress?.call(p),
+      );
+      final wheelPath = wheel.path;
+      final destDir = '${dir.path}/$espeakDataDirName';
+      final expected = espeakWheelSha256;
       await Isolate.run(() {
-        final tar = BZip2Decoder().decodeBytes(File(tarPath).readAsBytesSync());
-        extractEspeakDataTar(Uint8List.fromList(tar), partial);
+        extractEspeakExtrasFromWheel(
+          File(wheelPath).readAsBytesSync(),
+          destDir,
+          wanted,
+          expectedSha256: expected,
+        );
       });
-      if (Directory(target).existsSync()) {
-        Directory(target).deleteSync(recursive: true);
-      }
-      await Directory(partial).rename(target);
     } finally {
-      if (Directory(partial).existsSync()) {
-        Directory(partial).deleteSync(recursive: true);
-      }
-      if (tarball.existsSync()) tarball.deleteSync();
+      if (wheel.existsSync()) wheel.deleteSync();
     }
   }
 
-  /// Extracts the espeak-ng data folder from an (already decompressed) tar.
+  /// Verifies [wheelBytes] against [expectedSha256] and writes the [wanted]
+  /// files (paths relative to the espeak-ng data folder) found under
+  /// `espeakng_loader/espeak-ng-data/` of the zip into [destDir]. Files are
+  /// written to a temporary name first, so a failure leaves no partial file.
   ///
-  /// The folder is located by its `phontab` file, so it does not matter how
-  /// the archive nests it (`espeak-ng-data/...`, `./espeak-ng-data/...` or
-  /// flat). Its content is written directly into [destDir].
-  ///
-  /// Throws a [FormatException] when the tar has no `phontab`, and a
-  /// [FormatException] for entries trying to escape [destDir].
-  static void extractEspeakDataTar(Uint8List tarBytes, String destDir) {
-    final archive = TarDecoder().decodeBytes(tarBytes);
-    String norm(String n) => n.startsWith('./') ? n.substring(2) : n;
-
-    String? prefix;
+  /// Throws a [FormatException] on a checksum mismatch or a missing file.
+  static void extractEspeakExtrasFromWheel(
+    Uint8List wheelBytes,
+    String destDir,
+    List<String> wanted, {
+    required String expectedSha256,
+  }) {
+    final actual = sha256.convert(wheelBytes).toString();
+    if (actual != expectedSha256.toLowerCase()) {
+      throw FormatException(
+        'espeak-ng data wheel checksum mismatch '
+        '(expected $expectedSha256, got $actual)',
+      );
+    }
+    final archive = ZipDecoder().decodeBytes(wheelBytes);
+    final found = <String, List<int>>{};
     for (final f in archive) {
-      if (!f.isFile) continue;
-      final name = norm(f.name);
-      if (name == 'phontab' || name.endsWith('/phontab')) {
-        final candidate = name.substring(0, name.length - 'phontab'.length);
-        if (prefix == null || candidate.length < prefix.length) {
-          prefix = candidate;
-        }
+      if (!f.isFile || !f.name.startsWith(wheelDataPrefix)) continue;
+      final rel = f.name.substring(wheelDataPrefix.length);
+      if (wanted.contains(rel)) found[rel] = f.content;
+    }
+    for (final rel in wanted) {
+      if (!found.containsKey(rel)) {
+        throw FormatException('wheel has no $wheelDataPrefix$rel');
       }
     }
-    if (prefix == null) {
-      throw const FormatException('espeak-ng data tar has no phontab file');
-    }
-    for (final f in archive) {
-      if (!f.isFile) continue;
-      final name = norm(f.name);
-      if (!name.startsWith(prefix)) continue;
-      final rel = name.substring(prefix.length);
-      if (rel.isEmpty || rel.split('/').contains('..')) {
-        throw FormatException('unsafe path in espeak-ng data tar: ${f.name}');
-      }
-      final out = File('$destDir/$rel');
+    for (final entry in found.entries) {
+      final out = File('$destDir/${entry.key}');
       out.parent.createSync(recursive: true);
-      out.writeAsBytesSync(f.content);
+      final tmp = File('${out.path}.tmp');
+      tmp.writeAsBytesSync(entry.value);
+      tmp.renameSync(out.path);
     }
   }
 

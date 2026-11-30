@@ -1,20 +1,26 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kitten_tts_flutter/src/model_downloader.dart';
 import 'package:kitten_tts_flutter/src/tts_languages.dart';
 
-Uint8List tarOf(Map<String, String> files) {
+Uint8List wheelOf(Map<String, String> files) {
   final archive = Archive();
   files.forEach((name, content) {
-    archive.addFile(ArchiveFile.bytes(name, content.codeUnits));
+    archive.addFile(ArchiveFile.bytes(name, utf8.encode(content)));
   });
-  return Uint8List.fromList(TarEncoder().encode(archive));
+  return Uint8List.fromList(ZipEncoder().encode(archive));
 }
 
+String shaOf(Uint8List bytes) => sha256.convert(bytes).toString();
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('ModelDownloader constants', () {
     test('cache folder is versioned', () {
       expect(ModelDownloader.modelDirName, 'kitten_models_v1');
@@ -23,8 +29,13 @@ void main() {
     test('URLs point to the expected sources', () {
       expect(ModelDownloader.huggingFaceBase,
           'https://huggingface.co/KittenML/kitten-tts-2-nano/resolve/main');
-      expect(ModelDownloader.defaultEspeakDataUrl,
-          endsWith('/tts-models/espeak-ng-data.tar.bz2'));
+      expect(
+          ModelDownloader.defaultEspeakWheelUrl,
+          startsWith('https://files.pythonhosted.org/packages/a8/26/'
+              '258c0cd43b9bc1043301c5f61767d6a6c3b679df82790c9cb43a3277b865/'));
+      expect(ModelDownloader.defaultEspeakWheelUrl,
+          endsWith('espeakng_loader-0.2.4-py3-none-macosx_11_0_arm64.whl'));
+      expect(ModelDownloader.defaultEspeakWheelSha256, hasLength(64));
     });
 
     test('languageFiles lists config, vocab, model and voices', () {
@@ -37,49 +48,155 @@ void main() {
     });
   });
 
-  group('extractEspeakDataTar', () {
+  group('extractEspeakExtrasFromWheel', () {
     late Directory tmp;
-    setUp(() => tmp = Directory.systemTemp.createTempSync('kitten_espeak_'));
+    setUp(() => tmp = Directory.systemTemp.createTempSync('kitten_wheel_'));
     tearDown(() => tmp.deleteSync(recursive: true));
 
-    test('strips the espeak-ng-data/ prefix', () {
-      ModelDownloader.extractEspeakDataTar(
-        tarOf({
-          'espeak-ng-data/phontab': 'a',
-          'espeak-ng-data/lang/roa/fr': 'fr',
-          'espeak-ng-data/fr_dict': 'dict',
-        }),
+    final wheel = wheelOf({
+      'espeakng_loader/__init__.py': 'code',
+      'espeakng_loader/espeak-ng-data/ru_dict': 'RU',
+      'espeakng_loader/espeak-ng-data/lang/zle/ru': 'name Russian',
+      'espeakng_loader/espeak-ng-data/fr_dict': 'FR',
+    });
+
+    test('extracts only the wanted files after verifying the checksum', () {
+      ModelDownloader.extractEspeakExtrasFromWheel(
+        wheel,
         '${tmp.path}/out',
+        ['ru_dict', 'lang/zle/ru'],
+        expectedSha256: shaOf(wheel),
       );
-      expect(File('${tmp.path}/out/phontab').readAsStringSync(), 'a');
-      expect(File('${tmp.path}/out/lang/roa/fr').readAsStringSync(), 'fr');
-      expect(File('${tmp.path}/out/fr_dict').existsSync(), isTrue);
+      expect(File('${tmp.path}/out/ru_dict').readAsStringSync(), 'RU');
+      expect(File('${tmp.path}/out/lang/zle/ru').readAsStringSync(),
+          'name Russian');
+      expect(File('${tmp.path}/out/fr_dict').existsSync(), isFalse);
+      expect(File('${tmp.path}/out/ru_dict.tmp').existsSync(), isFalse);
     });
 
-    test('handles ./ prefixes and flat archives', () {
-      ModelDownloader.extractEspeakDataTar(
-        tarOf({'./data/phontab': 'x', './data/en_dict': 'y', 'other.txt': 'z'}),
-        '${tmp.path}/a',
-      );
-      expect(File('${tmp.path}/a/phontab').existsSync(), isTrue);
-      expect(File('${tmp.path}/a/en_dict').existsSync(), isTrue);
-      expect(File('${tmp.path}/a/other.txt').existsSync(), isFalse);
-
-      ModelDownloader.extractEspeakDataTar(
-        tarOf({'phontab': 'x', 'phondata': 'y'}),
-        '${tmp.path}/b',
-      );
-      expect(File('${tmp.path}/b/phondata').existsSync(), isTrue);
-    });
-
-    test('throws when there is no phontab', () {
+    test('rejects a checksum mismatch and writes nothing', () {
       expect(
-        () => ModelDownloader.extractEspeakDataTar(
-          tarOf({'espeak-ng-data/en_dict': 'y'}),
-          '${tmp.path}/c',
+        () => ModelDownloader.extractEspeakExtrasFromWheel(
+          wheel,
+          '${tmp.path}/out',
+          ['ru_dict'],
+          expectedSha256: '0' * 64,
+        ),
+        throwsA(isA<FormatException>()
+            .having((e) => e.message, 'message', contains('checksum'))),
+      );
+      expect(Directory('${tmp.path}/out').existsSync(), isFalse);
+    });
+
+    test('throws when the wheel lacks a wanted file', () {
+      expect(
+        () => ModelDownloader.extractEspeakExtrasFromWheel(
+          wheel,
+          '${tmp.path}/out',
+          ['ru_dict', 'lang/zle/missing'],
+          expectedSha256: shaOf(wheel),
         ),
         throwsFormatException,
       );
+      expect(File('${tmp.path}/out/ru_dict').existsSync(), isFalse);
+    });
+
+    test('downloadEspeakExtras fetches, verifies and extracts a wheel',
+        () async {
+      HttpOverrides.global = null; // allow real loopback HTTP in this test
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((req) {
+        req.response.add(wheel);
+        req.response.close();
+      });
+      final downloader = ModelDownloader.instance;
+      downloader.debugCacheDirOverride = tmp;
+      downloader.espeakWheelUrl =
+          'http://${server.address.host}:${server.port}/x.whl';
+      downloader.espeakWheelSha256 = shaOf(wheel);
+      try {
+        expect(await downloader.espeakDataReady(TTSLanguage.russian), isFalse);
+        Directory('${tmp.path}/espeak-ng-data').createSync();
+        File('${tmp.path}/espeak-ng-data/phontab').writeAsStringSync('x');
+        expect(await downloader.espeakDataReady(TTSLanguage.russian), isFalse);
+        expect(await downloader.espeakDataReady(TTSLanguage.french), isTrue);
+
+        await downloader.downloadEspeakExtras(TTSLanguage.russian);
+        expect(await downloader.espeakDataReady(TTSLanguage.russian), isTrue);
+        expect(File('${tmp.path}/espeak-ng-data/ru_dict').readAsStringSync(),
+            'RU');
+        expect(File('${tmp.path}/espeak-ng-data.wheel').existsSync(), isFalse);
+
+        // wrong checksum: rejected, wheel removed
+        downloader.espeakWheelSha256 = '1' * 64;
+        File('${tmp.path}/espeak-ng-data/ru_dict').deleteSync();
+        await expectLater(
+          downloader.downloadEspeakExtras(TTSLanguage.russian),
+          throwsA(isA<FormatException>()),
+        );
+        expect(File('${tmp.path}/espeak-ng-data.wheel').existsSync(), isFalse);
+        expect(
+            File('${tmp.path}/espeak-ng-data/ru_dict').existsSync(), isFalse);
+      } finally {
+        downloader.debugCacheDirOverride = null;
+        downloader.espeakWheelUrl = ModelDownloader.defaultEspeakWheelUrl;
+        downloader.espeakWheelSha256 = ModelDownloader.defaultEspeakWheelSha256;
+        await server.close(force: true);
+      }
+    });
+
+    test('languages other than Russian need no extras', () {
+      expect(ModelDownloader.espeakExtraFiles(TTSLanguage.french), isEmpty);
+      expect(ModelDownloader.espeakExtraFiles(TTSLanguage.russian),
+          ['ru_dict', 'lang/zle/ru']);
+    });
+  });
+
+  group('ensureEspeakData (bundled assets)', () {
+    late Directory tmp;
+    final downloader = ModelDownloader.instance;
+    setUp(() {
+      tmp = Directory.systemTemp.createTempSync('kitten_bundle_');
+      downloader.debugCacheDirOverride = tmp;
+    });
+    tearDown(() {
+      downloader.debugCacheDirOverride = null;
+      downloader.espeakDataPathOverride = null;
+      tmp.deleteSync(recursive: true);
+    });
+
+    test('copies the bundled data once and marks the version', () async {
+      expect(await downloader.ensureEspeakData(), isTrue);
+      final data = '${tmp.path}/espeak-ng-data';
+      for (final f in ['phontab', 'phondata', 'phonindex', 'intonations']) {
+        expect(File('$data/$f').existsSync(), isTrue, reason: f);
+      }
+      expect(File('$data/fr_dict').existsSync(), isTrue);
+      expect(File('$data/lang/roa/fr').existsSync(), isTrue);
+      expect(File('$data/ru_dict').existsSync(), isFalse);
+      expect(File('$data/.bundled_version').readAsStringSync(),
+          ModelDownloader.bundledEspeakDataVersion);
+      expect(Directory('${tmp.path}/espeak-ng-data.partial').existsSync(),
+          isFalse);
+
+      // second call does not copy again
+      File('$data/sentinel').writeAsStringSync('keep');
+      expect(await downloader.ensureEspeakData(), isTrue);
+      expect(File('$data/sentinel').existsSync(), isTrue);
+
+      // a version bump refreshes the folder
+      File('$data/.bundled_version').writeAsStringSync('old');
+      expect(await downloader.ensureEspeakData(), isTrue);
+      expect(File('$data/sentinel').existsSync(), isFalse);
+      expect(File('$data/phontab').existsSync(), isTrue);
+    });
+
+    test('is a no-op with espeakDataPathOverride', () async {
+      final custom = Directory('${tmp.path}/custom')..createSync();
+      File('${custom.path}/phontab').writeAsStringSync('x');
+      downloader.espeakDataPathOverride = custom.path;
+      expect(await downloader.ensureEspeakData(), isTrue);
+      expect(Directory('${tmp.path}/espeak-ng-data').existsSync(), isFalse);
     });
   });
 

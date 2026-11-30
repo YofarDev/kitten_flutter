@@ -46,8 +46,8 @@ class _LanguageRuntime {
 /// and each chunk goes through the model in a single pass.
 ///
 /// Models are downloaded from Hugging Face on first use (about 19 MB for
-/// French plus the shared espeak-ng data), unless they are already cached or
-/// bundled as assets. Languages are loaded lazily: [initialize] can be called
+/// French; the espeak-ng data ships with the plugin), unless they are already
+/// cached or bundled as assets. Languages are loaded lazily: [initialize] can be called
 /// again to add another language.
 ///
 /// Example:
@@ -110,14 +110,19 @@ class KittenTTS {
 
   /// Loads the model, voices and espeak-ng data of [language].
   ///
+  /// The espeak-ng data (about 1.3 MB) is bundled with the plugin and copied
+  /// to the cache on first use; only Russian downloads extra data (8.5 MB,
+  /// checksum-verified).
+  ///
   /// Three strategies are tried in order: files already cached on the device,
   /// models bundled as Flutter assets under [assetDir], then a download from
   /// Hugging Face (reported through [onProgress]; [cancelToken] cancels it).
   /// A corrupt cache is deleted and downloaded once more.
   ///
-  /// [espeakDataPath] points to an already-extracted espeak-ng data folder and
-  /// skips its download. Calling this again with another language adds it;
-  /// the last one becomes the default for [synthesize].
+  /// [espeakDataPath] points to a complete, already-extracted espeak-ng data
+  /// folder and skips the copy and download of the espeak-ng data. Calling
+  /// this again with another language adds it; the last one becomes the
+  /// default for [synthesize].
   ///
   /// Example:
   /// ```dart
@@ -145,7 +150,11 @@ class KittenTTS {
         onProgress: onProgress,
         cancelToken: cancelToken,
         assetDir: assetDir,
-      ).whenComplete(() => _pending.remove(lang.code)));
+      ).whenComplete(() {
+        // A block body: returning `remove`'s future would make the future
+        // returned by whenComplete wait on itself and never complete.
+        _pending.remove(lang.code);
+      }));
     }
     _currentLanguage = lang.code;
   }
@@ -157,6 +166,8 @@ class KittenTTS {
     required String assetDir,
   }) async {
     final downloader = ModelDownloader.instance;
+    // The espeak-ng data bundled with the plugin is copied to the cache once.
+    await downloader.ensureEspeakData();
     if (!await downloader.allFilesExist(lang)) {
       if (await ModelDownloader.assetsExist(lang, assetDir: assetDir)) {
         await downloader.copyBundledAssets(lang, assetDir: assetDir);
@@ -404,8 +415,9 @@ class KittenTTS {
     String language = 'en',
     DownloadProgressCallback? onProgress,
     CancelToken? cancelToken,
-  }) {
-    return ModelDownloader.instance.downloadLanguage(
+  }) async {
+    await ModelDownloader.instance.ensureEspeakData();
+    await ModelDownloader.instance.downloadLanguage(
       TTSLanguage.fromCode(language),
       onProgress: onProgress,
       cancelToken: cancelToken,
@@ -419,6 +431,7 @@ class KittenTTS {
     String assetDir = ModelDownloader.defaultAssetDir,
   }) async {
     final lang = TTSLanguage.fromCode(language);
+    await ModelDownloader.instance.ensureEspeakData();
     return await ModelDownloader.instance.allFilesExist(lang) ||
         await ModelDownloader.assetsExist(lang, assetDir: assetDir);
   }
