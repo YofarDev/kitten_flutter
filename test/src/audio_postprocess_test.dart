@@ -106,6 +106,40 @@ void main() {
       expect(out.length, 250 - 2); // trail = (2 - 1) * spf(2)
     });
 
+    test('trim: false keeps the leading and trailing frames', () {
+      final w = ones(800);
+      final out = postprocessChunk(w, [3, 2, 3], keepStart: false, trim: false);
+      expect(out.length, 800);
+    });
+
+    test('maxFadeSamples 0 disables the fades, other values cap them', () {
+      final none = postprocessChunk(ones(4000), [1, 1, 1, 1],
+          keepStart: true, maxFadeSamples: 0);
+      expect(none.every((v) => v == 1.0), isTrue);
+      final short = postprocessChunk(ones(4000), [1, 1, 1, 1],
+          keepStart: true, maxFadeSamples: 10);
+      expect(short.first, 0.0);
+      expect(short[9], 1.0);
+      expect(short[10], 1.0);
+      // a fade never covers more than an eighth of the chunk
+      final tiny = postprocessChunk(ones(16), [1, 1, 1, 1],
+          keepStart: true, maxFadeSamples: 1000);
+      expect(tiny.first, 0.0);
+      expect(tiny[7], 1.0);
+    });
+
+    test('raw model output: trim off, fade off', () {
+      final w = Float32List.fromList([0.1, -0.2, 0.3, 0.4]);
+      final out = postprocessChunk(w, [2, 2],
+          keepStart: false, trim: false, maxFadeSamples: 0);
+      expect(out, [
+        closeTo(0.1, 1e-7),
+        closeTo(-0.2, 1e-7),
+        closeTo(0.3, 1e-7),
+        closeTo(0.4, 1e-7),
+      ]);
+    });
+
     test('empty wave stays empty', () {
       expect(
           postprocessChunk(Float32List(0), [1, 1], keepStart: true), isEmpty);

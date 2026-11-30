@@ -1,9 +1,12 @@
-/// Languages supported by KittenTTS 2 nano.
+/// Languages supported by the KittenTTS 2 models (16 in total).
 ///
-/// The nano family ships **one model per language** (8 languages). Each
+/// pico and nano speak 8 of them (`en de es it pt ru hi fr`), mini all 16
+/// (it adds `da fi ja ko nl sv sw tr`); see [TTSModel.languages]. Each
 /// language knows its espeak-ng voice code (used for text-to-phoneme
-/// conversion, kittenml's `ESPEAK_VOICE` map) and the file names of its
-/// ONNX model and voice pack in the `KittenML/kitten-tts-2-nano` repository.
+/// conversion, kittenml's `ESPEAK_VOICE` map). Japanese has none: kittenml
+/// converts it with misaki, which this plugin does not port, so Japanese needs
+/// a custom [TTSPhonemizer] or ready-made phonemes
+/// ([KittenTTS.synthesizeFromPhonemes]).
 ///
 /// Note: kittenml uses misaki/CMUdict for English; this plugin routes English
 /// through espeak-ng `en-us` like the other languages (a documented deviation).
@@ -15,15 +18,16 @@
 /// print(lang.nativeName);  // 'Français'
 /// print(lang.espeakVoice); // 'fr-fr'
 ///
-/// for (final lang in TTSLanguage.all) {
+/// for (final lang in TTSModel.mini.languages) {
 ///   print('${lang.code}: ${lang.nativeName}');
 /// }
 /// ```
 ///
 /// See also:
+/// - [TTSModel.languages] for the languages of one model
 /// - [TTSTestStrings] for sample text in each language
 class TTSLanguage {
-  /// ISO 639-1 code (`en`, `fr`, ...). Also the suffix of the model files.
+  /// ISO 639-1 code (`en`, `fr`, ...). Also the suffix of the voice packs.
   final String code;
 
   /// English name of the language.
@@ -32,8 +36,9 @@ class TTSLanguage {
   /// Name of the language in itself.
   final String nativeName;
 
-  /// espeak-ng voice used to phonemize this language.
-  final String espeakVoice;
+  /// espeak-ng voice used to phonemize this language, or `null` when the
+  /// language cannot be phonemized with espeak-ng (Japanese).
+  final String? espeakVoice;
 
   /// Creates a language definition.
   const TTSLanguage({
@@ -42,12 +47,6 @@ class TTSLanguage {
     required this.nativeName,
     required this.espeakVoice,
   });
-
-  /// File name of the int8 ONNX model, e.g. `kitten_tts_2_nano_fr.onnx`.
-  String get modelFile => 'kitten_tts_2_nano_$code.onnx';
-
-  /// File name of the voice pack, e.g. `voices_fr.npz`.
-  String get voicesFile => 'voices_$code.npz';
 
   /// English. Code: `en`, espeak voice `en-us`.
   static const english = TTSLanguage(
@@ -84,7 +83,41 @@ class TTSLanguage {
   static const french = TTSLanguage(
       code: 'fr', name: 'French', nativeName: 'Français', espeakVoice: 'fr-fr');
 
-  /// The 8 languages of KittenTTS 2 nano.
+  /// Danish. Code: `da`, espeak voice `da`.
+  static const danish = TTSLanguage(
+      code: 'da', name: 'Danish', nativeName: 'Dansk', espeakVoice: 'da');
+
+  /// Finnish. Code: `fi`, espeak voice `fi`.
+  static const finnish = TTSLanguage(
+      code: 'fi', name: 'Finnish', nativeName: 'Suomi', espeakVoice: 'fi');
+
+  /// Japanese. Code: `ja`, no espeak voice: needs a custom [TTSPhonemizer]
+  /// or ready-made phonemes.
+  static const japanese = TTSLanguage(
+      code: 'ja', name: 'Japanese', nativeName: '日本語', espeakVoice: null);
+
+  /// Korean. Code: `ko`, espeak voice `ko`.
+  static const korean = TTSLanguage(
+      code: 'ko', name: 'Korean', nativeName: '한국어', espeakVoice: 'ko');
+
+  /// Dutch. Code: `nl`, espeak voice `nl`.
+  static const dutch = TTSLanguage(
+      code: 'nl', name: 'Dutch', nativeName: 'Nederlands', espeakVoice: 'nl');
+
+  /// Swedish. Code: `sv`, espeak voice `sv`.
+  static const swedish = TTSLanguage(
+      code: 'sv', name: 'Swedish', nativeName: 'Svenska', espeakVoice: 'sv');
+
+  /// Swahili. Code: `sw`, espeak voice `sw`.
+  static const swahili = TTSLanguage(
+      code: 'sw', name: 'Swahili', nativeName: 'Kiswahili', espeakVoice: 'sw');
+
+  /// Turkish. Code: `tr`, espeak voice `tr`.
+  static const turkish = TTSLanguage(
+      code: 'tr', name: 'Turkish', nativeName: 'Türkçe', espeakVoice: 'tr');
+
+  /// The 16 languages of KittenTTS 2 (mini speaks all of them, pico and nano
+  /// the first 8).
   static const all = [
     english,
     german,
@@ -94,9 +127,17 @@ class TTSLanguage {
     russian,
     hindi,
     french,
+    danish,
+    finnish,
+    japanese,
+    korean,
+    dutch,
+    swedish,
+    swahili,
+    turkish,
   ];
 
-  /// The default language (`en`, as in the model's `config.json`).
+  /// The default language (`en`, as in the models' `config.json`).
   static const defaultLanguage = english;
 
   /// Returns the language for [code], or `null` when unsupported.
@@ -151,6 +192,20 @@ class TTSTestStrings {
         'नमस्ते, यह कीटनटीटीएस टेक्स्ट-टू-स्पीच प्रणाली का परीक्षण है। तेज़ भूरी लोमड़ी आलसी कुत्ते के ऊपर से कूदती है।',
     'fr':
         'Bonjour, ceci est un test du système de synthèse vocale KittenTTS. Le rapide renard brun saute par-dessus le chien paresseux.',
+    'da':
+        'Hej, dette er en test af KittenTTS tale-syntesesystemet. Den hurtige brune ræv hopper over den dovne hund.',
+    'fi':
+        'Hei, tämä on testi KittenTTS-puhesynteesijärjestelmästä. Nopea ruskea kettu hyppää laiskan koiran yli.',
+    'ja': 'こんにちは、これはKittenTTS音声合成システムのテストです。素早い茶色の狐がのろまな犬を飛び越えます。',
+    'ko': '안녕하세요, 이것은 KittenTTS 음성 합성 시스템의 테스트입니다. 빠른 갈색 여우가 게으른 개를 뛰어넘습니다.',
+    'nl':
+        'Hallo, dit is een test van het KittenTTS spraaksynthesesysteem. De snelle bruine vos springt over de luie hond.',
+    'sv':
+        'Hej, det här är ett test av KittenTTS talsyntessystem. Den snabba bruna räven hoppar över den lata hunden.',
+    'sw':
+        'Habari, huu ni jaribio la mfumo wa usanisi wa usemi wa KittenTTS. Mbweha mwepesi wa kahawia anaruka juu ya mbwa mvivu.',
+    'tr':
+        'Merhaba, bu KittenTTS konuşma sentezi sisteminin bir testidir. Hızlı kahverengi tilki tembel köpeğin üzerinden atlar.',
   };
 
   static const Map<String, String> _shortStrings = {
@@ -162,7 +217,20 @@ class TTSTestStrings {
     'ru': 'Здравствуйте, это тест.',
     'hi': 'नमस्ते, यह एक परीक्षण है।',
     'fr': 'Bonjour, ceci est un test.',
+    'da': 'Hej, dette er en test.',
+    'fi': 'Hei, tämä on testi.',
+    'ja': 'こんにちは、これはテストです。',
+    'ko': '안녕하세요, 이것은 테스트입니다.',
+    'nl': 'Hallo, dit is een test.',
+    'sv': 'Hej, det här är ett test.',
+    'sw': 'Habari, huu ni jaribio.',
+    'tr': 'Merhaba, bu bir testtir.',
   };
+
+  /// IPA for "konnichiwa, kyou wa ii tenki desu ne" (hello, the weather is
+  /// nice today): Japanese has no espeak-ng voice, so this is the sample to
+  /// speak with `KittenTTS.synthesizeFromPhonemes`.
+  static const String japanesePhonemes = 'konnitɕiwa, kʲoːwa iitenki desɯ ne.';
 
   /// A two-sentence sample for [langCode] (falls back to English).
   static String forLanguage(String langCode) =>

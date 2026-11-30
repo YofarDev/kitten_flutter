@@ -395,6 +395,181 @@
   "expected": "lˈʌr.kˌi (ˈaːʈʰ sˈaːl ki) kɪtˈaːb pˈʌr.h ɾˌəhi hɛː"
  },
  {
+  "voice": "da",
+  "text": "Goddag, hvordan har du det i dag?",
+  "expected": "ɡʔodˈa, ʋʔʌdˈan hɑ du de i dˈaj?"
+ },
+ {
+  "voice": "da",
+  "text": "Børnene spiller bold i den store have bag huset.",
+  "expected": "bˈʔœɐ̯nənə spˈʔelʔʌ bˈʔʌld i dɛn stˈʔoɐ̯ʔʌ hˈaʋə bˈaj hˈʔusəð."
+ },
+ {
+  "voice": "da",
+  "text": "Jeg har 25 kroner og 3,5 kilo æbler i tasken.",
+  "expected": "jɑj hɑ fˈεmʌtˈyːʔu kʁˈonʔʌ ʌ tʁˈʔe kˌʌmaa fˈεm kˈʔilʔo ˈɛblʔʌ i tˈaskən."
+ },
+ {
+  "voice": "da",
+  "text": "Hun sagde: “Kom nu hurtigt!” og gik ud af døren.",
+  "expected": "hʔun sˈaə: “kˈʔʌm nˈʔu hˈɒɐ̯tʔit!” ʌ ɡˈʔik ˈʔuð ˈa dˈœʔʌn."
+ },
+ {
+  "voice": "da",
+  "text": "København er Danmarks hovedstad, og byen er meget smuk om sommeren.",
+  "expected": "kœbənhˈɑwn ɛɐ̯ dˈanmɑɑks hˈoəðstað, ʌ bˈʔyən ɛɐ̯ mˈɑɑəð smˈɒk ʔʌm sˈʔʌmʔʌˌʔʌn."
+ },
+ {
+  "voice": "fi",
+  "text": "Hyvää päivää, mitä kuuluu tänään?",
+  "expected": "hˈyvæː pˈæivæː, mˈitæ kˈuːluː tˈænæːn?"
+ },
+ {
+  "voice": "fi",
+  "text": "Lapset leikkivät pihalla suuren koivun alla.",
+  "expected": "lˈapset lˈeikːɪvæt pˈihalla sˈuːreŋ kˈoivun ˈalla."
+ },
+ {
+  "voice": "fi",
+  "text": "Minulla on 25 euroa ja 3,5 kiloa omenoita.",
+  "expected": "mˈinulla on kˌaksikymmentævˈiːsi ˈeuroa ja kˈolme pˌilkːu vˈiːsi kˈiloa ˈomenˌoita."
+ },
+ {
+  "voice": "fi",
+  "text": "Hän sanoi: “Tule nopeasti!” ja lähti ulos.",
+  "expected": "hæn sˈanoi: “tˈulen nˈopeˌastɪ!” ja lˈæhtɪ ˈulos."
+ },
+ {
+  "voice": "fi",
+  "text": "Helsinki on Suomen pääkaupunki, ja kaupunki on kaunis kesällä.",
+  "expected": "hˈelsɪŋkɪ on sˈuomem pˈæːkaupˌuŋkɪ, ja kˈaupuŋkɪ oŋ kˈaunɪs kˈesællæ."
+ },
+ {
+  "voice": "ko",
+  "text": "안녕하세요, 오늘 기분이 어떠세요?",
+  "expected": "ˈɐnnjʌŋhˌɐsejˌo, ˈonɯɫ ɡˈibunˌi ˈʌtʌsˌejo?"
+ },
+ {
+  "voice": "ko",
+  "text": "아이들이 집 뒤의 큰 정원에서 공놀이를 하고 있어요.",
+  "expected": "ˈɐidˌɯɾi tɕˈip dwiˈɯj khˈɯn tɕˈʌŋwʌnˌesʌ ɡˈoŋnoɾˌiɾɯɫ hˈɐqo ˈisʌjˌo."
+ },
+ {
+  "voice": "ko",
+  "text": "저는 가방에 사과 3.5킬로그램과 2,500원이 있습니다.",
+  "expected": "tɕˈʌnɯn ɡˈɐbɐŋˌe sˈɐqwɐ sˈɐm ˈo khˈiloqˌɯɾɛmqwˌɐ ˈi ʧhˈʌn ˈopˈɛq wˈʌni ˈitsɯpnˌidɐ."
+ },
+ {
+  "voice": "ko",
+  "text": "그녀는 “빨리 와요!”라고 말하고 문밖으로 나갔다.",
+  "expected": "ɡˈɯnjʌnˌɯn “pˈɐli wˈɐjo!”ɾˈɐqomˈɐɫhɐqˌomˈunbɐkˌɯɾonɐqˈɐttɐ."
+ },
+ {
+  "voice": "ko",
+  "text": "서울은 대한민국의 수도이며, 봄에는 벚꽃이 아름답습니다.",
+  "expected": "sˈʌuɾˌɯn dɛhˈɐnminqˌuqɯj sˈudoˌimjʌ, pomˈenɯn pˈʌtqotɕhˌi ɐɾˈɯmdɐpsˌɯpnidˌɐ."
+ },
+ {
+  "voice": "nl",
+  "text": "Goedendag, hoe gaat het vandaag met u?",
+  "expected": "ɣˈudəndˌɑx, hˈu ɣˈaːt hət vɑndˈaːx mɛt y?"
+ },
+ {
+  "voice": "nl",
+  "text": "De kinderen spelen met de bal in de grote tuin achter het huis.",
+  "expected": "də kˈɪndərən spˈeːlən mɛ tə bˈɑl ɪn də ɣrˈoːtə tˈœyn ˈɑxtər hət hˈœys."
+ },
+ {
+  "voice": "nl",
+  "text": "Ik heb 25 euro en 3,5 kilo appels in mijn tas.",
+  "expected": "ɪk hɛp vˈɛɪfɛntʋˌɪntəx ˈøːroː ɛn drˈi kˌɔmaː vˌɛɪf kˈiloː ˈɑpəls ɪn mɛɪn tˈɑs."
+ },
+ {
+  "voice": "nl",
+  "text": "Zij zei: “Kom snel!” en liep de deur uit.",
+  "expected": "zɛɪ zˈɛɪ: “kˈɔm snˈɛl!” ɛn lˈip də dˈøːr ˈœyt."
+ },
+ {
+  "voice": "nl",
+  "text": "Amsterdam is de hoofdstad van Nederland, en de stad is mooi in de zomer.",
+  "expected": "ˈɑmstərdˌɑm ɪs də hˈoːvtstɑt vɑn nˈeːdərlˌɑnt, ɛn də stˈɑt ɪs mˈoːj ɪn də zˈoːmər."
+ },
+ {
+  "voice": "sv",
+  "text": "God dag, hur mår du idag?",
+  "expected": "ɡˈuːd dˈɑːɡ, hˈʉr mˈoːr dʉ ˈɪdˌɑːɡ?"
+ },
+ {
+  "voice": "sv",
+  "text": "Barnen leker med bollen i den stora trädgården bakom huset.",
+  "expected": "bˈɑːrnən lˈeːkər meːd bˈɔlən iː dɛn stˈuːra trˈɛːdɡoːrdən bˈɑːkɔm hˈʉsət."
+ },
+ {
+  "voice": "sv",
+  "text": "Jag har 25 kronor och 3,5 kilo äpplen i väskan.",
+  "expected": "jɑːɡ hɑːr ɕˌʉɡɔfˈɛm krˈuːnɔr ɔk trˈeː pˈɵŋkt fˈɛm ɕˈiːluː ˈɛplən iː vˈɛskan."
+ },
+ {
+  "voice": "sv",
+  "text": "Hon sa: “Kom snabbt!” och gick ut genom dörren.",
+  "expected": "hʊn sˈa: “kˈɔm snˈabt!” ɔk jˈɪk ˈʉt jˈeːnɔm dˈœrən."
+ },
+ {
+  "voice": "sv",
+  "text": "Stockholm är Sveriges huvudstad, och staden är vacker på sommaren.",
+  "expected": "stˈɔkhɔlm ɛːr svˈɛrjəs hˈʉvɵdstˌad, ɔk stˈɑːdɛn ɛːr vˈakːər poː sˈɔmarən."
+ },
+ {
+  "voice": "sw",
+  "text": "Habari za asubuhi, hali yako ikoje leo?",
+  "expected": "habˈari za ˌasubˈuhi, hˈali jˈako ikˈoɟe lˈeo?"
+ },
+ {
+  "voice": "sw",
+  "text": "Watoto wanacheza mpira katika bustani kubwa nyuma ya nyumba.",
+  "expected": "watˈoto wˌanaʧˈeza mpˈira katˌika bustˈani kˈubwa ɲˈuma ja ɲˈumba."
+ },
+ {
+  "voice": "sw",
+  "text": "Nina shilingi 2500 na kilo 3.5 za matunda kwenye mfuko.",
+  "expected": "nˈina ʃilˈiŋɡi ˌelfumbˈili mˌiatˈano na kˈilo tˈatu nˌukta tˈano za matˈunda kwˈeɲe mfˈuko."
+ },
+ {
+  "voice": "sw",
+  "text": "Alisema: “Njoo haraka!” kisha akatoka nje ya mlango.",
+  "expected": "ˌalisˈema: “ɲɟˈoo harˈaka!” kˈiʃa ˌakatˈoka ɲɟˈe ja mlˈaŋɡo."
+ },
+ {
+  "voice": "sw",
+  "text": "Dodoma ni mji mkuu wa Tanzania, na Nairobi ni mji mkuu wa Kenya.",
+  "expected": "dodˈoma ni ˈm̩ɟi m̩kˈuu wa tˌanzanˈia, na nˌairˈobi ni ˈm̩ɟi m̩kˈuu wa kˈeɲa."
+ },
+ {
+  "voice": "tr",
+  "text": "Merhaba, bugün nasılsınız?",
+  "expected": "mˈɛrhaba, buɡˈøn nasˈɯɫsɯnɯz?"
+ },
+ {
+  "voice": "tr",
+  "text": "Çocuklar evin arkasındaki büyük bahçede top oynuyor.",
+  "expected": "ʧoʤʊkɫˈar evˈɪn arkasɯndakˈɪ byjˈøk bˈahʧɛdɛ tˈɔp ɔjnˈujɔr."
+ },
+ {
+  "voice": "tr",
+  "text": "Çantamda 25 lira ve 3,5 kilo elma var.",
+  "expected": "ʧantamdˈa jirmˌibˈɛʃ liɾˈa vɛ ˈyʧ virɡˌøl bˈɛʃ kiɫˈɔ ˈælma vˈar."
+ },
+ {
+  "voice": "tr",
+  "text": "O, “Çabuk gel!” dedi ve kapıdan çıktı.",
+  "expected": "ˈɔ, “ʧabˈʊk ɟˈæl!” dedˈɪ vɛ kapɯdˈan ʧɯktˈɯ."
+ },
+ {
+  "voice": "tr",
+  "text": "Ankara Türkiye'nin başkentidir, İstanbul ise en büyük şehridir.",
+  "expected": "ˈankaɾa tørkijenˈɪn baʃkæntˈidɪr, ɪstˈanbʊɫ ˈise ˈæn byjˈøk ʃɛhrˈidɪr."
+ },
+ {
   "voice": "fr-fr",
   "text": "nous des} grand) grand weekend “bien français chat !3.14 la.bonjour « un enfants : chat ",
   "expected": "nu de} ɡʁˈɑ̃) ɡʁˈɑ̃ wiːkˈɛnd “bjˈɛ̃ fʁɑ̃sˈɛ ʃˈa !tʁwa pwɛ̃ katˈɔʁz lˈa.bɔ̃ʒˈuʁ “ œ̃n ɑ̃fˈɑ̃ : ʃˈa"

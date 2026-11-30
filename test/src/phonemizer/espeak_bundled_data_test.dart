@@ -15,6 +15,13 @@ const List<String> bundledVoices = [
   'pt-br',
   'hi',
   'fr-fr',
+  'da',
+  'fi',
+  'ko',
+  'nl',
+  'sv',
+  'sw',
+  'tr',
 ];
 
 void main() {
@@ -40,7 +47,7 @@ void main() {
           .listSync(recursive: true)
           .whereType<File>()
           .fold<int>(0, (s, f) => s + f.lengthSync());
-      expect(size, lessThan(3 * 1024 * 1024));
+      expect(size, lessThan(2 * 1024 * 1024));
       // Russian is not bundled.
       expect(File('$dataPath/ru_dict').existsSync(), isFalse);
     });

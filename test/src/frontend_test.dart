@@ -10,7 +10,8 @@ void main() {
 
   group('golden fixtures (kittenml)', () {
     for (final c in cases) {
-      test('${c['id']}: phonemes, chunks, tokens and style row match', () {
+      test('${c['id']}: phonemes, chunks, tokens and style row match',
+          () async {
         final raw = <String, String>{
           for (final call in (c['g2p_calls'] as List))
             (call as Map)['text'] as String: call['raw'] as String,
@@ -23,7 +24,7 @@ void main() {
           return out;
         }
 
-        final chunks = frontEnd(
+        final chunks = await frontEnd(
           c['text'] as String,
           g2p: fakeG2p,
           vocab: vocab,
@@ -47,11 +48,11 @@ void main() {
         );
       });
 
-      test('${c['id']}: per-call folded phonemes match', () {
+      test('${c['id']}: per-call folded phonemes match', () async {
         for (final call in c['g2p_calls'] as List) {
           final m = call as Map<String, dynamic>;
           expect(
-            phonemizeText(
+            await phonemizeText(
               m['text'] as String,
               g2p: (_) => m['raw'] as String,
               vocab: vocab,
@@ -135,16 +136,16 @@ void main() {
   group('frontEnd', () {
     String identity(String s) => s;
 
-    test('empty text gives no chunks', () {
-      expect(frontEnd('', g2p: identity, vocab: vocab), isEmpty);
+    test('empty text gives no chunks', () async {
+      expect(await frontEnd('', g2p: identity, vocab: vocab), isEmpty);
     });
 
-    test('short text is a single chunk', () {
-      expect(frontEnd('abc.', g2p: identity, vocab: vocab), ['abc.']);
+    test('short text is a single chunk', () async {
+      expect(await frontEnd('abc.', g2p: identity, vocab: vocab), ['abc.']);
     });
 
-    test('long text is packed greedily at sentence ends', () {
-      final chunks = frontEnd(
+    test('long text is packed greedily at sentence ends', () async {
+      final chunks = await frontEnd(
         'aaaa. bbbb. cccc.',
         g2p: identity,
         vocab: vocab,
@@ -153,8 +154,8 @@ void main() {
       expect(chunks, ['aaaa. bbbb.', 'cccc.']);
     });
 
-    test('a sentence longer than the limit is cut at the last space', () {
-      final chunks = frontEnd(
+    test('a sentence longer than the limit is cut at the last space', () async {
+      final chunks = await frontEnd(
         'aaa bbb ccc ddd',
         g2p: identity,
         vocab: vocab,
@@ -163,14 +164,103 @@ void main() {
       expect(chunks, ['aaa bbb', 'ccc ddd']);
     });
 
-    test('hard cut when there is no space', () {
+    test('hard cut when there is no space', () async {
       final chunks =
-          frontEnd('abcdefhijk', g2p: identity, vocab: vocab, maxPhon: 4);
+          await frontEnd('abcdefhijk', g2p: identity, vocab: vocab, maxPhon: 4);
       expect(chunks, ['abcd', 'efhi', 'jk']);
+    });
+
+    test('an asynchronous g2p works like a synchronous one', () async {
+      final chunks = await frontEnd(
+        'aaaa. bbbb. cccc.',
+        g2p: (s) async => s,
+        vocab: vocab,
+        maxPhon: 11,
+      );
+      expect(chunks, ['aaaa. bbbb.', 'cccc.']);
     });
 
     test('maxPhonemesPerChunk is 350', () {
       expect(maxPhonemesPerChunk, 350);
+    });
+  });
+
+  group('phonemizer v2', () {
+    final v2Vocab = parseVocab(loadFixture('vocab_v2.json'));
+
+    test('mini adds only U+0289 (id 29) to the nano vocabulary', () {
+      expect(v2Vocab.keys.toSet().difference(vocab.keys.toSet()), {'\u0289'});
+      expect(v2Vocab['\u0289'], 29);
+      for (final e in vocab.entries) {
+        expect(v2Vocab[e.key], e.value, reason: e.key);
+      }
+    });
+
+    test('foldExtra: thin space and tab become spaces, quotes and marks go',
+        () {
+      expect(foldExtra('a\u2009b\tc'), 'a b c');
+      expect(foldExtra('«a» \u2018b\u2019 \'c\' ~ · #'), 'a b c   ');
+      expect(foldExtra('g'), '\u0261');
+    });
+
+    test('foldPhonemes v2 is v1 plus foldExtra, v1 stays unchanged', () {
+      expect(foldPhonemes('{g}\u202f\u2009', version: 'v2'), '\u0261  ');
+      expect(foldPhonemes('{g}', version: 'v1'), 'g');
+    });
+
+    test('Hindi: danda and double danda become a full stop before g2p',
+        () async {
+      final seen = <String>[];
+      final out = await phonemizeText(
+        'a\u0964 b\u0965',
+        g2p: (t) {
+          seen.add(t);
+          return t;
+        },
+        vocab: v2Vocab,
+        version: 'v2',
+        language: 'hi',
+      );
+      expect(seen, ['a. b.']);
+      expect(out, 'a. b.');
+    });
+
+    test('Hindi: r.h and r. inside a word become the flap', () {
+      expect(hindiFlapRules('sˈʌr.səʈʰ', 'x'), 'sˈʌɽsəʈʰ');
+      expect(hindiFlapRules('pˈər.hə', 'x'), 'pˈəɽʰə');
+      // word-final "r." stays a real "r" + full stop without a flap letter
+      expect(hindiFlapRules('bʰˈir.', 'भीड'), 'bʰˈir.');
+      expect(hindiFlapRules('bʰˈir. x', 'भीड़'), 'bʰˈiɽ x');
+      expect(hindiFlapRules('bʰˈir.', 'भीड\u093c'), 'bʰˈiɽ');
+      // sentence punctuation after r. is not a flap
+      expect(hindiFlapRules('ar., b', 'x'), 'ar., b');
+    });
+
+    test('English on v2 filters with the v1 vocabulary, then folds', () async {
+      final chunks = await frontEnd(
+        'a\u0289g',
+        g2p: (s) => s,
+        vocab: v2Vocab,
+        version: 'v2',
+        language: 'en',
+      );
+      // ʉ is dropped, ASCII g survives the filter only if the vocab has it:
+      // it does not, so nothing is left to fold.
+      expect(chunks, ['a']);
+      final other = await frontEnd(
+        'a\u0289',
+        g2p: (s) => s,
+        vocab: v2Vocab,
+        version: 'v2',
+        language: 'fr',
+      );
+      expect(other, ['a\u0289']);
+    });
+
+    test('v1 ignores v2 folds', () async {
+      final chunks = await frontEnd('a\u2009b', g2p: (s) => s, vocab: vocab);
+      expect(chunks.single, anyOf('ab', 'a b'));
+      expect(chunks.single.contains('\u2009'), isFalse);
     });
   });
 

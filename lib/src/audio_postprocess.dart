@@ -22,6 +22,10 @@ int _roundHalfEven(double x) {
 /// - the end token's frames are cut: `max(0, durations.last - 1) * spf`
 /// - ~5 ms linear fades (`min(120, len ~/ 8)` samples) in and out
 ///
+/// With [trim] `false` the silence is kept (only clipping and fades apply).
+/// [maxFadeSamples] is the fade length cap (120 samples is 5 ms at 24 kHz,
+/// kittenml's value); `0` disables the fades.
+///
 /// Example:
 /// ```dart
 /// final w = postprocessChunk(rawWave, rawDurations, keepStart: i == 0);
@@ -30,6 +34,8 @@ Float32List postprocessChunk(
   Float32List wav,
   List<int> durations, {
   required bool keepStart,
+  bool trim = true,
+  int maxFadeSamples = 120,
 }) {
   var w = Float32List(wav.length);
   for (var i = 0; i < wav.length; i++) {
@@ -48,13 +54,17 @@ Float32List postprocessChunk(
   final spf = rounded < 1 ? 1 : rounded;
   final first = durations.first - 1;
   final last = durations.last - 1;
-  final lead = keepStart ? 0 : (first > 0 ? first : 0) * spf;
-  final trail = (last > 0 ? last : 0) * spf;
+  final lead = !trim || keepStart ? 0 : (first > 0 ? first : 0) * spf;
+  final trail = !trim ? 0 : (last > 0 ? last : 0) * spf;
   if (lead + trail + spf < w.length) {
     w = Float32List.fromList(w.sublist(lead, w.length - trail));
   }
+  return _fade(w, maxFadeSamples);
+}
 
-  final f = w.length ~/ 8 < 120 ? w.length ~/ 8 : 120;
+/// Linear fade in and out over `min(maxFade, len ~/ 8)` samples, in place.
+Float32List _fade(Float32List w, int maxFade) {
+  final f = w.length ~/ 8 < maxFade ? w.length ~/ 8 : maxFade;
   if (f > 0) {
     final step = f > 1 ? 1.0 / (f - 1) : 0.0;
     for (var i = 0; i < f; i++) {

@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kitten_flutter/src/model_downloader.dart';
 import 'package:kitten_flutter/src/tts_languages.dart';
+import 'package:kitten_flutter/src/tts_model.dart';
 
 Uint8List wheelOf(Map<String, String> files) {
   final archive = Archive();
@@ -23,20 +24,33 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('ModelDownloader constants', () {
-    test('the model revision is pinned and tied to the cache folder', () {
-      expect(ModelDownloader.modelRevision,
-          '0843ae614780b04e4260c91b601e374c4b81250d');
-      expect(ModelDownloader.huggingFaceBase,
-          endsWith('/resolve/${ModelDownloader.modelRevision}'));
-      expect(ModelDownloader.modelDirName,
-          endsWith(ModelDownloader.modelRevision.substring(0, 8)));
-    });
-
-    test('URLs point to the expected sources', () {
+    test('base URLs are pinned to the model revision', () {
       expect(
-          ModelDownloader.huggingFaceBase,
+          ModelDownloader.defaultBaseUrl(TTSModel.nano),
           'https://huggingface.co/KittenML/kitten-tts-2-nano/resolve/'
           '0843ae614780b04e4260c91b601e374c4b81250d');
+      expect(ModelDownloader.defaultBaseUrl(TTSModel.mini),
+          endsWith('/kitten-tts-2-mini/resolve/${TTSModel.mini.revision}'));
+      expect(ModelDownloader.instance.baseUrlFor(TTSModel.pico),
+          ModelDownloader.defaultBaseUrl(TTSModel.pico));
+    });
+
+    test('the base URL can be overridden per model size', () {
+      final d = ModelDownloader.instance;
+      d.modelBaseUrls[TTSModelSize.mini] = 'https://mirror.example/mini';
+      try {
+        expect(d.baseUrlFor(TTSModel.mini), 'https://mirror.example/mini');
+        expect(
+            d.baseUrlFor(const TTSModel(TTSModelSize.mini, TTSPrecision.int4)),
+            'https://mirror.example/mini');
+        expect(d.baseUrlFor(TTSModel.nano),
+            ModelDownloader.defaultBaseUrl(TTSModel.nano));
+      } finally {
+        d.modelBaseUrls.clear();
+      }
+    });
+
+    test('espeak wheel URL points to the expected source', () {
       expect(
           ModelDownloader.defaultEspeakWheelUrl,
           startsWith('https://files.pythonhosted.org/packages/a8/26/'
@@ -46,13 +60,10 @@ void main() {
       expect(ModelDownloader.defaultEspeakWheelSha256, hasLength(64));
     });
 
-    test('languageFiles lists config, vocab, model and voices', () {
-      expect(ModelDownloader.languageFiles(TTSLanguage.french), [
-        'config.json',
-        'vocab.json',
-        'kitten_tts_2_nano_fr.onnx',
-        'voices_fr.npz',
-      ]);
+    test('cache folders are per size and tied to the revision', () {
+      expect(TTSModel.pico.cacheDirName, 'kitten-tts-2-pico_a5632dea');
+      expect(TTSModel.mini.cacheDirName, 'kitten-tts-2-mini_8e89ae2a');
+      expect(ModelDownloader.cacheRootDirName, 'kitten_tts');
     });
   });
 
@@ -245,6 +256,8 @@ void main() {
   group('cache queries', () {
     late Directory tmp;
     final downloader = ModelDownloader.instance;
+    const nano = TTSModel.nano;
+    const nanoInt4 = TTSModel(TTSModelSize.nano, TTSPrecision.int4);
     setUp(() {
       tmp = Directory.systemTemp.createTempSync('kitten_cache_');
       downloader.debugCacheDirOverride = tmp;
@@ -255,23 +268,42 @@ void main() {
       tmp.deleteSync(recursive: true);
     });
 
+    Future<void> write(TTSModel model, List<String> names,
+        [int bytes = 10]) async {
+      final dir = await downloader.modelDir(model);
+      for (final n in names) {
+        File('${dir.path}/$n').writeAsBytesSync(List.filled(bytes, 1));
+      }
+    }
+
     test('nothing is ready on an empty cache', () async {
-      expect(await downloader.languageFilesExist(TTSLanguage.french), isFalse);
+      expect(await downloader.languageFilesExist(nano, 'fr'), isFalse);
       expect(await downloader.espeakDataExists(), isFalse);
-      expect(await downloader.allFilesExist(TTSLanguage.french), isFalse);
+      expect(await downloader.allFilesExist(nano, 'fr'), isFalse);
+    });
+
+    test('files live in one folder per size, espeak data beside them',
+        () async {
+      await write(nano, nano.filesFor('fr'));
+      final dir = '${tmp.path}/kitten-tts-2-nano_0843ae61';
+      for (final f in nano.filesFor('fr')) {
+        expect(File('$dir/$f').existsSync(), isTrue, reason: f);
+      }
+      expect(
+          await downloader.filePath(nano, 'config.json'), '$dir/config.json');
+      expect(await downloader.espeakDataPath, '${tmp.path}/espeak-ng-data');
     });
 
     test('allFilesExist needs model files and espeak data', () async {
-      for (final f in ModelDownloader.languageFiles(TTSLanguage.french)) {
-        File('${tmp.path}/$f').writeAsStringSync('x');
-      }
-      expect(await downloader.languageFilesExist(TTSLanguage.french), isTrue);
-      expect(await downloader.languageFilesExist(TTSLanguage.german), isFalse);
-      expect(await downloader.allFilesExist(TTSLanguage.french), isFalse);
+      await write(nano, nano.filesFor('fr'));
+      expect(await downloader.languageFilesExist(nano, 'fr'), isTrue);
+      expect(await downloader.languageFilesExist(nano, 'de'), isFalse);
+      expect(await downloader.languageFilesExist(nanoInt4, 'fr'), isFalse);
+      expect(await downloader.allFilesExist(nano, 'fr'), isFalse);
 
       Directory('${tmp.path}/espeak-ng-data').createSync();
       File('${tmp.path}/espeak-ng-data/phontab').writeAsStringSync('x');
-      expect(await downloader.allFilesExist(TTSLanguage.french), isTrue);
+      expect(await downloader.allFilesExist(nano, 'fr'), isTrue);
     });
 
     test('espeakDataPathOverride replaces the cached folder', () async {
@@ -282,15 +314,98 @@ void main() {
       expect(await downloader.espeakDataExists(), isTrue);
     });
 
-    test('deleteLanguage removes model and voices only', () async {
-      for (final f in ModelDownloader.languageFiles(TTSLanguage.french)) {
-        File('${tmp.path}/$f').writeAsStringSync('x');
-      }
-      await downloader.deleteLanguage(TTSLanguage.french);
+    test('legacy kitten_models_v1_* folders are deleted, others kept',
+        () async {
+      Directory('${tmp.path}/kitten_models_v1_0843ae61').createSync();
+      File('${tmp.path}/kitten_models_v1_0843ae61/x.onnx')
+          .writeAsStringSync('x');
+      Directory('${tmp.path}/kitten_models_v1_deadbeef').createSync();
+      Directory('${tmp.path}/kitten_tts').createSync();
+      File('${tmp.path}/kitten_models_v1.txt').writeAsStringSync('keep');
+      expect(await downloader.deleteLegacyCache(tmp), 2);
+      expect(Directory('${tmp.path}/kitten_models_v1_0843ae61').existsSync(),
+          isFalse);
+      expect(Directory('${tmp.path}/kitten_models_v1_deadbeef').existsSync(),
+          isFalse);
+      expect(Directory('${tmp.path}/kitten_tts').existsSync(), isTrue);
+      expect(File('${tmp.path}/kitten_models_v1.txt').existsSync(), isTrue);
+      expect(await downloader.deleteLegacyCache(tmp), 0);
       expect(
-          File('${tmp.path}/kitten_tts_2_nano_fr.onnx').existsSync(), isFalse);
-      expect(File('${tmp.path}/voices_fr.npz').existsSync(), isFalse);
-      expect(File('${tmp.path}/config.json').existsSync(), isTrue);
+          await downloader.deleteLegacyCache(Directory('${tmp.path}/none')), 0);
+    });
+
+    test('deleteModel keeps shared files while the other precision needs them',
+        () async {
+      await write(nano, nano.filesFor('fr'), 100);
+      await write(nanoInt4, [nanoInt4.modelFile('fr')], 40);
+      final dir = '${tmp.path}/${nano.cacheDirName}';
+      // only the int8 onnx goes: voices and config are needed by int4
+      expect(await downloader.cachedBytes(model: nano), 100);
+      expect(await downloader.deleteModel(nano), 100);
+      expect(File('$dir/${nano.modelFile('fr')}').existsSync(), isFalse);
+      expect(File('$dir/voices_fr.npz').existsSync(), isTrue);
+      expect(File('$dir/config.json').existsSync(), isTrue);
+      expect(File('$dir/${nanoInt4.modelFile('fr')}').existsSync(), isTrue);
+      // deleting the last precision empties and removes the folder
+      expect(await downloader.deleteModel(nanoInt4), 40 + 100 * 3);
+      expect(Directory(dir).existsSync(), isFalse);
+      expect(await downloader.deleteModel(nano), 0);
+    });
+
+    test('deleteModel with languages removes only those', () async {
+      await write(nano, [
+        ...nano.filesFor('fr'),
+        nano.modelFile('de'),
+        nano.voicesFile('de')
+      ]);
+      final dir = '${tmp.path}/${nano.cacheDirName}';
+      await downloader.deleteModel(nano, languages: ['de']);
+      expect(File('$dir/${nano.modelFile('de')}').existsSync(), isFalse);
+      expect(File('$dir/${nano.voicesFile('de')}').existsSync(), isFalse);
+      expect(File('$dir/${nano.modelFile('fr')}').existsSync(), isTrue);
+      expect(File('$dir/config.json').existsSync(), isTrue);
+    });
+
+    test('mini: the shared onnx goes with its last language', () async {
+      const mini = TTSModel.mini;
+      await write(mini, [
+        'config.json',
+        'vocab.json',
+        mini.modelFile('fr'),
+        mini.voicesFile('fr'),
+        mini.voicesFile('ko'),
+      ]);
+      final dir = '${tmp.path}/${mini.cacheDirName}';
+      await downloader.deleteModel(mini, languages: ['fr']);
+      expect(File('$dir/${mini.voicesFile('fr')}').existsSync(), isFalse);
+      expect(File('$dir/${mini.modelFile('fr')}').existsSync(), isTrue);
+      await downloader.deleteModel(mini, languages: ['ko']);
+      expect(Directory(dir).existsSync(), isFalse);
+    });
+
+    test('mini: int8 and int4 share the voice packs', () async {
+      const mini = TTSModel.mini;
+      const miniInt4 = TTSModel(TTSModelSize.mini, TTSPrecision.int4);
+      await write(mini, [
+        'config.json',
+        'vocab.json',
+        mini.modelFile('fr'),
+        miniInt4.modelFile('fr'),
+        mini.voicesFile('fr'),
+      ]);
+      final dir = '${tmp.path}/${mini.cacheDirName}';
+      await downloader.deleteModel(mini);
+      expect(File('$dir/${mini.modelFile('fr')}').existsSync(), isFalse);
+      expect(File('$dir/${mini.voicesFile('fr')}').existsSync(), isTrue);
+      expect(File('$dir/${miniInt4.modelFile('fr')}').existsSync(), isTrue);
+      await downloader.deleteModel(miniInt4);
+      expect(Directory(dir).existsSync(), isFalse);
+    });
+
+    test('cachedBytes without a model is the whole cache', () async {
+      await write(nano, ['config.json'], 7);
+      File('${tmp.path}/espeak-ng-data').createSync();
+      expect(await downloader.cachedBytes(), 7);
     });
   });
 
@@ -299,6 +414,8 @@ void main() {
     late HttpServer server;
     final hits = <String, int>{};
     final downloader = ModelDownloader.instance;
+    const nano = TTSModel.nano;
+    const mini = TTSModel.mini;
     final wheel = wheelOf({
       'espeakng_loader/espeak-ng-data/ru_dict': 'RU',
       'espeakng_loader/espeak-ng-data/lang/zle/ru': 'name Russian',
@@ -320,6 +437,8 @@ void main() {
           '/voices_de.npz': List.filled(2000, 4),
           '/kitten_tts_2_nano_ru.onnx': List.filled(4000, 5),
           '/voices_ru.npz': List.filled(2000, 6),
+          '/kitten_tts_2_mini.onnx': List.filled(6000, 7),
+          '/voices_ko.npz': List.filled(1000, 8),
           '/x.whl': wheel,
         });
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -338,14 +457,18 @@ void main() {
         await req.response.close();
       });
       downloader.debugCacheDirOverride = tmp;
-      downloader.modelBaseUrl = 'http://127.0.0.1:${server.port}';
-      downloader.espeakWheelUrl = 'http://127.0.0.1:${server.port}/x.whl';
+      downloader.verifyChecksums = false; // fake bytes
+      final base = 'http://127.0.0.1:${server.port}';
+      downloader.modelBaseUrls[TTSModelSize.nano] = base;
+      downloader.modelBaseUrls[TTSModelSize.mini] = base;
+      downloader.espeakWheelUrl = '$base/x.whl';
       downloader.espeakWheelSha256 = shaOf(wheel);
     });
 
     tearDown(() async {
       downloader.debugCacheDirOverride = null;
-      downloader.modelBaseUrl = ModelDownloader.huggingFaceBase;
+      downloader.verifyChecksums = true;
+      downloader.modelBaseUrls.clear();
       downloader.espeakWheelUrl = ModelDownloader.defaultEspeakWheelUrl;
       downloader.espeakWheelSha256 = ModelDownloader.defaultEspeakWheelSha256;
       await server.close(force: true);
@@ -356,22 +479,46 @@ void main() {
           for (final e in tmp.listSync(recursive: true))
             if (e.path.endsWith('.tmp') || e.path.endsWith('.wheel')) e.path,
         ];
+    String nanoDir() => '${tmp.path}/${nano.cacheDirName}';
 
     test('concurrent downloads of two languages share config and vocab',
         () async {
       await Future.wait([
-        downloader.downloadLanguage(TTSLanguage.french),
-        downloader.downloadLanguage(TTSLanguage.german),
-        downloader.downloadLanguage(TTSLanguage.french),
+        downloader.downloadLanguage(nano, 'fr'),
+        downloader.downloadLanguage(nano, 'de'),
+        downloader.downloadLanguage(nano, 'fr'),
       ]);
       expect(hits['/config.json'], 1);
       expect(hits['/vocab.json'], 1);
       expect(hits['/kitten_tts_2_nano_fr.onnx'], 1);
-      expect(File('${tmp.path}/config.json').readAsStringSync(),
+      expect(File('${nanoDir()}/config.json').readAsStringSync(),
           '{"sample_rate": 24000}');
-      expect(File('${tmp.path}/kitten_tts_2_nano_fr.onnx').lengthSync(), 5000);
-      expect(File('${tmp.path}/voices_de.npz').lengthSync(), 2000);
+      expect(File('${nanoDir()}/kitten_tts_2_nano_fr.onnx').lengthSync(), 5000);
+      expect(File('${nanoDir()}/voices_de.npz').lengthSync(), 2000);
       expect(leftovers(), isEmpty);
+    });
+
+    test('downloadModel: shared files once, per-language packs each', () async {
+      files['/voices_fr.npz'] = List.filled(900, 9);
+      final seen = <String>[];
+      await downloader.downloadModel(
+        mini,
+        ['fr', 'ko'],
+        onProgress: (done, total, file, p) {
+          if (p == 1.0) seen.add('$done/$total');
+        },
+      );
+      expect(hits['/kitten_tts_2_mini.onnx'], 1);
+      expect(hits['/config.json'], 1);
+      final dir = '${tmp.path}/${mini.cacheDirName}';
+      expect(File('$dir/kitten_tts_2_mini.onnx').lengthSync(), 6000);
+      expect(File('$dir/voices_fr.npz').lengthSync(), 900);
+      expect(File('$dir/voices_ko.npz').lengthSync(), 1000);
+      expect(seen.last, '5/5'); // config, vocab, onnx, 2 voice packs
+      // a second call downloads nothing
+      hits.clear();
+      await downloader.downloadModel(mini, ['fr', 'ko']);
+      expect(hits, isEmpty);
     });
 
     test('concurrent Russian extras download the wheel once', () async {
@@ -408,7 +555,8 @@ void main() {
       try {
         // The closures capture `port`, which cannot be sent to an isolate.
         await downloader.downloadLanguage(
-          TTSLanguage.russian,
+          nano,
+          'ru',
           onProgress: (done, total, file, p) =>
               port.sendPort.send('$file:$done/$total'),
         );
@@ -430,7 +578,8 @@ void main() {
         () async {
       await server.close(force: true);
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      downloader.modelBaseUrl = 'http://127.0.0.1:${server.port}';
+      downloader.modelBaseUrls[TTSModelSize.nano] =
+          'http://127.0.0.1:${server.port}';
       server.listen((req) async {
         req.response.contentLength = 1000;
         final socket = await req.response.detachSocket();
@@ -439,17 +588,63 @@ void main() {
         socket.destroy();
       });
       await expectLater(
-        downloader.downloadLanguage(TTSLanguage.french),
+        downloader.downloadLanguage(nano, 'fr'),
         throwsA(anything),
       );
-      expect(File('${tmp.path}/config.json').existsSync(), isFalse);
+      expect(File('${nanoDir()}/config.json').existsSync(), isFalse);
       expect(leftovers(), isEmpty);
     });
 
     test('a complete download matching its length header is accepted',
         () async {
-      await downloader.downloadLanguage(TTSLanguage.french);
-      expect(File('${tmp.path}/voices_fr.npz').lengthSync(), 3000);
+      await downloader.downloadLanguage(nano, 'fr');
+      expect(File('${nanoDir()}/voices_fr.npz').lengthSync(), 3000);
+    });
+
+    group('sha256 verification', () {
+      setUp(() => downloader.verifyChecksums = true);
+
+      test('a mismatching file is deleted and reported', () async {
+        // config.json is the real file of the pinned revision ...
+        files['/config.json'] =
+            File('test/fixtures/catalog/config_nano.json').readAsBytesSync();
+        files['/vocab.json'] =
+            File('test/fixtures/frontend/vocab.json').readAsBytesSync();
+        // ... the ONNX model is not.
+        await expectLater(
+          downloader.downloadLanguage(nano, 'fr'),
+          throwsA(isA<FormatException>()
+              .having((e) => e.message, 'message', contains('checksum'))),
+        );
+        // verified files stay, the bad one is gone, no temporary leftovers
+        expect(File('${nanoDir()}/config.json').existsSync(), isTrue);
+        expect(File('${nanoDir()}/vocab.json').existsSync(), isTrue);
+        expect(File('${nanoDir()}/kitten_tts_2_nano_fr.onnx').existsSync(),
+            isFalse);
+        expect(leftovers(), isEmpty);
+      });
+
+      test('a wrong config.json is rejected before anything is kept', () async {
+        await expectLater(
+          downloader.downloadLanguage(nano, 'fr'),
+          throwsA(isA<FormatException>()),
+        );
+        expect(File('${nanoDir()}/config.json').existsSync(), isFalse);
+        expect(leftovers(), isEmpty);
+      });
+
+      test('the catalog hashes of the small files equal the fixtures', () {
+        expect(
+            TTSModel.nano.fileSha256('config.json'),
+            shaOf(File('test/fixtures/catalog/config_nano.json')
+                .readAsBytesSync()));
+        expect(TTSModel.nano.fileSha256('vocab.json'),
+            shaOf(File('test/fixtures/frontend/vocab.json').readAsBytesSync()));
+        expect(
+            TTSModel.mini.fileSha256('vocab.json'),
+            shaOf(File('test/fixtures/frontend/vocab_v2.json')
+                .readAsBytesSync()));
+      });
     });
   });
 }

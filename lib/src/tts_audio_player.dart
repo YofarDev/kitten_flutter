@@ -1,4 +1,7 @@
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:path_provider/path_provider.dart';
+
 import 'tts_result.dart';
 
 /// Audio player for playing TTS results.
@@ -61,7 +64,9 @@ class TTSAudioPlayer {
       throw StateError('TTSAudioPlayer has been disposed');
     }
 
-    // Keep playback in-memory so it works across native and web platforms.
+    // audioplayers writes in-memory bytes to the temporary directory on
+    // native platforms, which may not exist yet (a fresh macOS sandbox).
+    if (!kIsWeb) await (await getTemporaryDirectory()).create(recursive: true);
     await _player.play(BytesSource(result.toWavBytes(), mimeType: 'audio/wav'));
   }
 

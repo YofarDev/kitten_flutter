@@ -7,7 +7,7 @@ exact data kittenml uses). Run with:
 
 Defaults: SOURCE_DIR is the espeakng_loader folder of the tts venv, DEST_DIR is
 assets/espeak-ng-data. Prints the `flutter: assets:` lines to put in
-pubspec.yaml. Russian (`ru_dict`, 8.5 MB) is intentionally not bundled: it is
+pubspec.yaml (the assets list, not a dependency). Russian (`ru_dict`, 8.5 MB) is intentionally not bundled: it is
 downloaded on demand (see ModelDownloader).
 """
 import shutil
@@ -22,11 +22,16 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # phoneme tables shared by every language
 CORE = ["phontab", "phondata", "phonindex", "intonations"]
-# dictionaries of en-us, de, es, it, pt-br, hi, fr-fr
-DICTS = ["en_dict", "de_dict", "es_dict", "it_dict", "pt_dict", "hi_dict", "fr_dict"]
-# voice definition files (lang/<family>/<name>) the 7 voices resolve to
+# dictionaries of en-us, de, es, it, pt-br, hi, fr-fr and (mini) da, fi, ko,
+# nl, sv, sw, tr
+DICTS = [
+    "en_dict", "de_dict", "es_dict", "it_dict", "pt_dict", "hi_dict", "fr_dict",
+    "da_dict", "fi_dict", "ko_dict", "nl_dict", "sv_dict", "sw_dict", "tr_dict",
+]
+# voice definition files (lang/<family>/<name>) the 14 voices resolve to
 LANG = [
     "gmw/en-US", "gmw/de", "roa/es", "roa/it", "roa/pt-BR", "inc/hi", "roa/fr",
+    "gmq/da", "urj/fi", "ko", "gmw/nl", "gmq/sv", "bnt/sw", "trk/tr",
 ]
 # variant voices referenced by name (none needed so far)
 VOICES: list[str] = []

@@ -1,17 +1,22 @@
-/// Pure text-to-token front end of KittenTTS 2 nano (phonemizer v1).
+/// Pure text-to-token front end of the KittenTTS 2 models (phonemizer v1 for
+/// pico and nano, v2 for mini).
 ///
 /// Everything here is a faithful port of kittenml's
-/// `kittentts2_tiny/frontend` (`phonemize_v1.py`, `__init__.py`) and of
-/// `KittenTTS2Tiny._tokens`. The grapheme-to-phoneme step itself is injected
-/// as a `String Function(String)` (the raw output of kittenml's
-/// `EspeakG2P`), so the whole chain is testable without espeak-ng.
+/// `kittentts2_tiny/frontend` (`phonemize_v1.py`, `phonemize_v2.py`,
+/// `__init__.py`) and of `KittenTTS2Tiny._tokens`. The grapheme-to-phoneme
+/// step itself is injected as a function (the raw output of kittenml's
+/// `EspeakG2P`, or a custom [TTSPhonemizer]), so the whole chain is testable
+/// without espeak-ng.
 ///
 /// Pipeline for one text:
-/// 1. `g2p(text)` -> strip -> [foldPhonemes] (v1 FOLD table) -> [filterToVocab]
+/// 1. `g2p(text)` -> strip -> [foldPhonemes] (v1 FOLD table, plus FOLD_EXTRA
+///    and the Hindi rules for v2) -> [filterToVocab]
 /// 2. at most [maxPhonemesPerChunk] code points: one chunk; otherwise split at
 ///    sentence ends, phonemize each sentence, wrap at spaces and pack greedily
 /// 3. [assembleTokens]: `[0] + ids + [10, 0]`; style row [styleRowIndex]
 library;
+
+import 'dart:async';
 
 /// kittenml `MAX_PHON`: longest phoneme string synthesized in one chunk.
 const int maxPhonemesPerChunk = 350;
@@ -41,6 +46,22 @@ const List<(String, String)> v1Fold = [
   ('¿', ''), // inverted ?
   ('¡', ''), // inverted !
   (' ', ' '), // French narrow no-break space -> space
+];
+
+/// kittenml phonemizer v2 `FOLD_EXTRA`, **in application order**: applied after
+/// the v1 table (v2's `FOLD` is `{**v1.FOLD, **FOLD_EXTRA}`).
+const List<(String, String)> v2FoldExtra = [
+  ('\u2009', ' '), // thin space (fr)
+  ('\t', ' '),
+  ('«', ''),
+  ('»', ''),
+  ('\u2018', ''), // left single quote
+  ('\u2019', ''), // right single quote
+  ("'", ''),
+  ('~', ''),
+  ('·', ''),
+  ('#', ''),
+  ('g', 'ɡ'), // ASCII g -> IPA ɡ (U+0261)
 ];
 
 /// Python `str.isspace` for one code point (what `str.strip()` and `\s` use).
@@ -76,12 +97,61 @@ String pyStrip(String s) {
 Map<String, int> parseVocab(Map<String, dynamic> json) =>
     {for (final e in json.entries) e.key: (e.value as num).toInt()};
 
-/// Applies the v1 [v1Fold] table to [phonemes].
-String foldPhonemes(String phonemes) {
+/// Applies [v1Fold] to [phonemes]; with [version] `v2` also [v2FoldExtra]
+/// (kittenml's v2 `FOLD`).
+String foldPhonemes(String phonemes, {String version = 'v1'}) {
   var ps = phonemes;
   for (final (src, dst) in v1Fold) {
     if (ps.contains(src)) ps = ps.replaceAll(src, dst);
   }
+  if (version == 'v2') ps = foldExtra(ps);
+  return ps;
+}
+
+/// kittenml `phonemize_v2.fold_extra`: only the v2 additions to the v1 table.
+String foldExtra(String phonemes) {
+  var ps = phonemes;
+  for (final (src, dst) in v2FoldExtra) {
+    if (ps.contains(src)) ps = ps.replaceAll(src, dst);
+  }
+  return ps;
+}
+
+/// kittenml v2 text map for Hindi: the danda `।` and double danda `॥` become
+/// `.` **before** espeak-ng, so the sentence end is kept.
+String hindiTextMap(String text) =>
+    text.replaceAll('\u0964', '.').replaceAll('\u0965', '.');
+
+/// `_HI_FLAP`: a flap letter in the source text (precomposed ड़ ढ़, or ड ढ
+/// followed by a nukta).
+final RegExp _hindiFlap = RegExp('[\u095c\u095d]|[\u0921\u0922]\u093c');
+
+/// kittenml v2 Hindi post-rules on the folded phonemes of [text]: espeak-ng
+/// writes the flaps ड़ / ढ़ as ASCII `r.` / `r.h`, which become `ɽ` / `ɽʰ`.
+/// An `r.` inside a word is always the flap; a word-final one only when the
+/// text holds a flap letter (there it could also be `r` plus a full stop).
+String hindiFlapRules(String phonemes, String text) {
+  var ps = phonemes.replaceAll('r.h', 'ɽʰ');
+  // re.sub(r"r\.(?=[^\s.,?!;:…])", "ɽ", ps)
+  const stops = {0x2e, 0x2c, 0x3f, 0x21, 0x3b, 0x3a, 0x2026};
+  final out = StringBuffer();
+  var i = 0;
+  while (i < ps.length) {
+    if (ps.codeUnitAt(i) == 0x72 &&
+        i + 2 < ps.length &&
+        ps.codeUnitAt(i + 1) == 0x2e) {
+      final next = ps.codeUnitAt(i + 2);
+      if (!isPySpace(next) && !stops.contains(next)) {
+        out.write('ɽ');
+        i += 2;
+        continue;
+      }
+    }
+    out.writeCharCode(ps.codeUnitAt(i));
+    i++;
+  }
+  ps = out.toString();
+  if (_hindiFlap.hasMatch(text)) ps = ps.replaceAll('r.', 'ɽ');
   return ps;
 }
 
@@ -95,15 +165,65 @@ String filterToVocab(String phonemes, Map<String, int> vocab) {
   return out.toString();
 }
 
+/// The vocabulary a language filters with: English on the v2 models filters
+/// with the v1 symbol set (the vocabulary without `ʉ`, U+0289), as kittenml
+/// does; every other case uses [vocab] itself.
+Map<String, int> filterVocabFor(
+  Map<String, int> vocab, {
+  required String version,
+  required String language,
+}) {
+  if (version == 'v2' && language == 'en') {
+    return {
+      for (final e in vocab.entries)
+        if (e.key != '\u0289') e.key: e.value,
+    };
+  }
+  return vocab;
+}
+
 /// kittenml `LangG2P.__call__`: raw g2p output -> stripped, folded and
 /// vocabulary-filtered phoneme string.
-String phonemizeText(
+///
+/// [version] is the model's phonemizer version (`v1` or `v2`) and [language]
+/// the language code (the v2 rules differ for `hi` and `en`). [g2p] may be
+/// synchronous or asynchronous.
+Future<String> phonemizeText(
   String text, {
-  required String Function(String) g2p,
+  required FutureOr<String> Function(String) g2p,
   required Map<String, int> vocab,
-}) {
-  final raw = pyStrip(g2p(text));
-  return filterToVocab(foldPhonemes(raw), vocab);
+  String version = 'v1',
+  String language = '',
+}) =>
+    _phonemize(
+      text,
+      g2p,
+      filterVocabFor(vocab, version: version, language: language),
+      version,
+      language,
+    );
+
+Future<String> _phonemize(
+  String text,
+  FutureOr<String> Function(String) g2p,
+  Map<String, int> filterVocab,
+  String version,
+  String language,
+) async {
+  final v2 = version == 'v2';
+  // English on v2 folds with v1 first; FOLD_EXTRA is applied to each chunk.
+  final englishV2 = v2 && language == 'en';
+  final hindi = v2 && language == 'hi';
+  final input = hindi ? hindiTextMap(text) : text;
+  final raw = pyStrip(await g2p(input));
+  var ps = foldPhonemes(raw, version: englishV2 ? 'v1' : version);
+  if (hindi) ps = hindiFlapRules(ps, input);
+  // phonemize_v2.phonemize_lang: ASCII leftovers of the CJK G2Ps (Latin
+  // capitals, digits, "-") are stripped for ja and zh.
+  if (v2 && (language == 'ja' || language == 'zh')) {
+    ps = ps.replaceAll(RegExp(r'[-0-9A-Z]'), '');
+  }
+  return filterToVocab(ps, filterVocab);
 }
 
 /// Python `re.split(r"(?<=[.!?…।])\s+|(?<=[。！？])", text)`.
@@ -152,39 +272,51 @@ Iterable<String> _wrap(String ps, int maxPhon) sync* {
 /// kittenml `front_end`: text -> phoneme chunks (each at most [maxPhon] code
 /// points). An empty text, or one that yields no phonemes, gives `[]`.
 ///
-/// [g2p] is the raw `EspeakG2P` output function (before FOLD / vocab filter).
+/// [g2p] is the raw `EspeakG2P` output function (before FOLD / vocab filter),
+/// or a custom phonemizer. [version] (`v1` / `v2`) and [language] select the
+/// model's phonemizer rules.
 ///
 /// Example:
 /// ```dart
-/// final chunks = frontEnd('Bonjour.', g2p: espeak.call, vocab: vocab);
+/// final chunks = await frontEnd('Bonjour.', g2p: espeak.call, vocab: vocab);
 /// final tokens = assembleTokens(chunks.first, vocab);
 /// ```
-List<String> frontEnd(
+Future<List<String>> frontEnd(
   String text, {
-  required String Function(String) g2p,
+  required FutureOr<String> Function(String) g2p,
   required Map<String, int> vocab,
   int maxPhon = maxPhonemesPerChunk,
-}) {
-  String run(String t) => phonemizeText(t, g2p: g2p, vocab: vocab);
+  String version = 'v1',
+  String language = '',
+}) async {
+  final filterVocab =
+      filterVocabFor(vocab, version: version, language: language);
+  Future<String> run(String t) =>
+      _phonemize(t, g2p, filterVocab, version, language);
 
-  final whole = run(text);
-  if (whole.runes.length <= maxPhon) {
-    return whole.isNotEmpty ? [whole] : [];
-  }
   final chunks = <String>[];
-  var cur = '';
-  for (final sentence in splitSentences(text)) {
-    if (pyStrip(sentence).isEmpty) continue;
-    for (final ps in _wrap(run(sentence), maxPhon)) {
-      if (cur.isNotEmpty && cur.runes.length + 1 + ps.runes.length > maxPhon) {
-        chunks.add(cur);
-        cur = ps;
-      } else {
-        cur = pyStrip('$cur $ps');
+  final whole = await run(text);
+  if (whole.runes.length <= maxPhon) {
+    if (whole.isNotEmpty) chunks.add(whole);
+  } else {
+    var cur = '';
+    for (final sentence in splitSentences(text)) {
+      if (pyStrip(sentence).isEmpty) continue;
+      for (final ps in _wrap(await run(sentence), maxPhon)) {
+        if (cur.isNotEmpty &&
+            cur.runes.length + 1 + ps.runes.length > maxPhon) {
+          chunks.add(cur);
+          cur = ps;
+        } else {
+          cur = pyStrip('$cur $ps');
+        }
       }
     }
+    if (cur.isNotEmpty) chunks.add(cur);
   }
-  if (cur.isNotEmpty) chunks.add(cur);
+  if (version == 'v2' && language == 'en') {
+    return [for (final c in chunks) foldExtra(c)];
+  }
   return chunks;
 }
 
