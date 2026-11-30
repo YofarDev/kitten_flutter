@@ -83,6 +83,11 @@ if(NOT APPLE AND NOT WIN32)
   target_link_libraries(espeak-ng PRIVATE m)
 endif()
 
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+  # The iOS SDK's <endian.h> is the Carbon one: use <sys/endian.h> (le16toh).
+  target_compile_definitions(espeak-ng PRIVATE HAVE_SYS_ENDIAN_H=1)
+endif()
+
 if(APPLE AND BUILD_SHARED_LIBS)
   # Loadable from a Flutter macOS app: the dylib sits in
   # <app>/Contents/Frameworks, found through the app's @rpath.

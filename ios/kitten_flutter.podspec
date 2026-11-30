@@ -15,7 +15,13 @@ A new Flutter plugin project.
   s.source           = { :path => '.' }
   s.source_files = 'Classes/**/*'
   s.dependency 'Flutter'
-  s.platform = :ios, '13.0'
+  s.platform = :ios, '16.0'
+
+  # espeak-ng 1.52.0 (GPLv3+), static XCFramework built by
+  # scripts/build_espeakng_ios.sh (device arm64, simulator arm64 + x86_64).
+  # The Dart FFI layer finds its symbols with DynamicLibrary.process();
+  # Classes/KittenEspeakKeepAlive.c keeps them from being stripped.
+  s.vendored_frameworks = 'Frameworks/espeak-ng.xcframework'
 
   # Flutter.framework does not contain a i386 slice.
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES', 'EXCLUDED_ARCHS[sdk=iphonesimulator*]' => 'i386' }
