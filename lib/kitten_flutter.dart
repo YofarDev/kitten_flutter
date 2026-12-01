@@ -1,7 +1,8 @@
 export 'package:flutter_onnxruntime/flutter_onnxruntime.dart' show OrtProvider;
 
 export 'src/kitten_tts.dart';
-export 'src/model_downloader.dart' show DownloadProgressCallback, ModelDownloader;
+export 'src/model_downloader.dart'
+    show DownloadProgressCallback, ModelDownloader;
 export 'src/tts_audio_player.dart';
 export 'src/tts_config.dart';
 export 'src/tts_languages.dart';

@@ -527,6 +527,10 @@ void main() {
       final twice = await tts.synthesizeFromPhonemes('a…',
           voiceMix: {'rex': 1, 'Rex': 1, 'bella': 2}, config: _raw);
       expect(first(twice), closeTo(0.4, 1e-6));
+      // a negative weight extrapolates away from that voice: 2 * 0.6 - 0.2
+      final pushed = await tts.synthesizeFromPhonemes('a…',
+          voiceMix: {'rex': 2, 'bella': -1}, config: _raw);
+      expect(first(pushed), closeTo(1.0, 1e-6));
     }, skip: skip);
 
     test('voiceMix is validated', () async {
@@ -537,8 +541,9 @@ void main() {
             reason: '$mix / $voice',
           );
       await bad({});
-      await bad({'bella': -1, 'rex': 2});
+      await bad({'bella': -2, 'rex': 1});
       await bad({'bella': 0, 'rex': 0});
+      await bad({'bella': double.infinity});
       await bad({'bella': double.nan});
       await bad({'nobody': 1});
       await bad({'bella': 1}, voice: 'rex');

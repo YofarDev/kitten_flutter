@@ -84,6 +84,8 @@ final result = await tts.synthesize(
 );
 ```
 
+A negative weight extrapolates, pushing the style away from a voice. For example `{'gabriel': 1.6, 'juliette': -0.6}` exaggerates what sets Gabriel apart from Juliette. The weights must sum to more than zero; strong extrapolation can add artifacts.
+
 ### Streaming
 
 ```dart

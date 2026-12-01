@@ -1,3 +1,7 @@
+## Unreleased
+
+- `voiceMix` accepts negative weights: they extrapolate the style away from a voice. Weights must be finite and sum to more than zero.
+
 ## 0.2.0
 
 All KittenTTS 2 models and every synthesis option. Breaking changes (nothing was published before 0.2.0):

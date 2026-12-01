@@ -578,7 +578,10 @@ class KittenTTS {
   /// (`'juliette'`, `'Gabriel'`; see [voices]); by default the language's
   /// first voice. [voiceMix] blends several voices instead: a map from voice
   /// to weight, normalized to sum 1 (`{'juliette': 0.7, 'gabriel': 0.3}`
-  /// averages their style vectors). [voice] and [voiceMix] are mutually
+  /// averages their style vectors). A negative weight extrapolates: it pushes
+  /// the style away from that voice (`{'gabriel': 1.6, 'juliette': -0.6}`
+  /// exaggerates what sets Gabriel apart). Strong extrapolation can add
+  /// artifacts. [voice] and [voiceMix] are mutually
   /// exclusive. [language] defaults to the one given to the last
   /// [initialize].
   ///
@@ -595,7 +598,8 @@ class KittenTTS {
   /// Throws:
   /// - [StateError] if the language is not loaded (call [initialize] first)
   /// - [ArgumentError] if [voice] or a [voiceMix] key does not exist for the
-  ///   language, if the mix is empty or has a negative weight, or if both
+  ///   language, if the mix is empty, has a non-finite weight or weights
+  ///   summing to zero or less, or if both
   ///   [voice] and [voiceMix] are given
   /// - [UnsupportedError] for Japanese text without a custom phonemizer
   Future<TTSResult> synthesize(
@@ -713,9 +717,9 @@ class KittenTTS {
       final weights = <double>[];
       var sum = 0.0;
       for (final e in voiceMix.entries) {
-        if (e.value.isNaN || e.value.isInfinite || e.value < 0) {
+        if (e.value.isNaN || e.value.isInfinite) {
           throw ArgumentError.value(
-              e.value, 'voiceMix', 'weight of "${e.key}" must be >= 0');
+              e.value, 'voiceMix', 'weight of "${e.key}" must be finite');
         }
         final key = _voiceKey(runtime, e.key);
         final at = keys.indexOf(key);
@@ -729,7 +733,7 @@ class KittenTTS {
       }
       if (sum <= 0) {
         throw ArgumentError.value(
-            voiceMix, 'voiceMix', 'weights must not all be zero');
+            voiceMix, 'voiceMix', 'weights must sum to more than zero');
       }
       return _Style(
         [for (final k in keys) runtime.voices[k]!],
@@ -878,11 +882,12 @@ class KittenTTS {
     await ModelDownloader.instance.ensureEspeakData();
     for (final code in languages) {
       if (!model.supportsLanguage(code)) return false;
-      final ready = (await ModelDownloader.instance.allFilesExist(model, code) ||
-              await ModelDownloader.assetsExist(model, code,
-                  assetDir: assetDir)) &&
-          await ModelDownloader.instance
-              .espeakDataReady(TTSLanguage.fromCode(code));
+      final ready =
+          (await ModelDownloader.instance.allFilesExist(model, code) ||
+                  await ModelDownloader.assetsExist(model, code,
+                      assetDir: assetDir)) &&
+              await ModelDownloader.instance
+                  .espeakDataReady(TTSLanguage.fromCode(code));
       if (!ready) return false;
     }
     return true;
