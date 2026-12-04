@@ -1,4 +1,4 @@
-## Unreleased
+## 0.2.1
 
 - `voiceMix` accepts negative weights: they extrapolate the style away from a voice. Weights must be finite and sum to more than zero.
 
