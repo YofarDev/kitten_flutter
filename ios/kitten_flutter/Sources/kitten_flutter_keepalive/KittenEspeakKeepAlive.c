@@ -4,8 +4,11 @@
 // espeak-ng is vendored as a static archive (Frameworks/espeak-ng.xcframework);
 // without a reference the linker would drop its objects, and dead-stripping
 // would remove the symbols, so dlsym() could not find them at runtime. The
-// `used` array below references each one from this pod's object code.
+// `used` array below references each one from this target's object code, and
+// kitten_espeak_keepalive_anchor() makes sure that object code is linked.
 // Keep it in sync with the lookups in espeak_ffi.dart.
+
+#include "kitten_flutter_keepalive.h"
 
 extern void espeak_ng_InitializePath(const char *path);
 extern int espeak_ng_Initialize(void *context);
@@ -27,3 +30,7 @@ const void *const kitten_espeak_keep_alive[] = {
     (const void *)&espeak_Info,
     (const void *)&espeak_ListVoices,
 };
+
+const void *kitten_espeak_keepalive_anchor(void) {
+    return &kitten_espeak_keep_alive[0];
+}

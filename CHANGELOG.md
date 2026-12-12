@@ -1,3 +1,10 @@
+## 0.3.0
+
+- **BREAKING**: Minimum Flutter version is now 3.41.0 and minimum Dart SDK is 3.11.0 (required by Flutter's Swift Package Manager integration).
+- Add Swift Package Manager support for iOS and macOS (`ios/kitten_flutter/Package.swift`, `macos/kitten_flutter/Package.swift`). CocoaPods podspecs are kept as the legacy path.
+- iOS and macOS sources moved to `<platform>/kitten_flutter/Sources/`; the iOS keep-alive C code lives in its own SwiftPM target, `kitten_flutter_keepalive`.
+- macOS: `libespeak-ng.dylib` is additionally wrapped as `libespeak-ng.xcframework` for SwiftPM (CocoaPods keeps using the dylib).
+
 ## 0.2.1
 
 - `voiceMix` accepts negative weights: they extrapolate the style away from a voice. Weights must be finite and sum to more than zero.

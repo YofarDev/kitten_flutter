@@ -29,8 +29,10 @@ Add this to `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  kitten_flutter: ^0.2.0
+  kitten_flutter: ^0.3.0
 ```
+
+Requires Flutter 3.41+. On iOS and macOS the plugin supports both Swift Package Manager and CocoaPods.
 
 ## Quick Start
 

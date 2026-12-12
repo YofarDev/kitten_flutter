@@ -4,22 +4,25 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'kitten_flutter'
-  s.version          = '0.0.1'
-  s.summary          = 'A new Flutter plugin project.'
+  s.version          = '0.3.0'
+  s.summary          = 'On-device text-to-speech with KittenTTS 2 for Flutter.'
   s.description      = <<-DESC
-A new Flutter plugin project.
+On-device text-to-speech with KittenTTS 2 (pico, nano, mini; int8 or int4), up to 16 languages. Bundles GPL-3.0 espeak-ng.
                        DESC
-  s.homepage         = 'http://example.com'
+  s.homepage         = 'https://github.com/YofarDev/kitten_flutter'
   s.license          = { :file => '../LICENSE' }
-  s.author           = { 'Your Company' => 'email@example.com' }
+  s.author           = { 'Yoann Faraus' => 'https://github.com/YofarDev/kitten_flutter' }
 
   s.source           = { :path => '.' }
-  s.source_files = 'Classes/**/*'
+  s.source_files = 'kitten_flutter/Sources/**/*.{h,m,mm,c,cc,swift}'
 
   # espeak-ng 1.52.0 (GPLv3+), built by scripts/build_espeakng_macos.sh from
   # third_party/espeak-ng: universal arm64 + x86_64, install name
-  # @rpath/libespeak-ng.dylib. CocoaPods embeds it in the app's Frameworks
-  # folder, where the Dart FFI loader finds it through the app's rpath.
+  # @rpath/libespeak-ng.dylib and embedded in the app's Frameworks folder, where
+  # the Dart FFI loader finds it through the app's rpath.
+  # CocoaPods cannot vendor an XCFramework that holds a dylib, so it ships the
+  # bare dylib; SwiftPM uses Libraries/libespeak-ng.xcframework, wrapped from it
+  # by scripts/build_espeakng_macos.sh.
   s.vendored_libraries = 'Libraries/libespeak-ng.dylib'
 
   # If your plugin requires a privacy manifest, for example if it collects user

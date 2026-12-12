@@ -1,6 +1,6 @@
 name: kitten_flutter
 description: On-device text-to-speech with KittenTTS 2 (pico, nano, mini; int8 or int4), up to 16 languages. Bundles GPL-3.0 espeak-ng, see README.
-version: 0.2.1
+version: 0.3.0
 repository: https://github.com/YofarDev/kitten_flutter
 issue_tracker: https://github.com/YofarDev/kitten_flutter/issues
 topics:
@@ -16,8 +16,8 @@ screenshots:
     path: example/screen_options.png
 
 environment:
-  sdk: ^3.5.0
-  flutter: ">=3.24.0"
+  sdk: ^3.11.0
+  flutter: ">=3.41.0"
 
 dependencies:
   flutter:

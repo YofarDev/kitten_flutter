@@ -35,6 +35,11 @@ strip -x "$OUT/libespeak-ng.dylib"
 # strip invalidates the (ad hoc) signature: sign again so dyld accepts it
 codesign --force --sign - "$OUT/libespeak-ng.dylib"
 
+# SwiftPM binary targets require an XCFramework; keep it next to the dylib.
+rm -rf "$OUT/libespeak-ng.xcframework"
+xcodebuild -create-xcframework -library "$OUT/libespeak-ng.dylib" \
+  -output "$OUT/libespeak-ng.xcframework"
+
 echo "Built $OUT/libespeak-ng.dylib"
 file "$OUT/libespeak-ng.dylib"
 otool -L "$OUT/libespeak-ng.dylib"
